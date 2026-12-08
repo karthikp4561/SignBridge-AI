@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --color-alabaster: #FAF9F6;
+  --color-brand-teal: #0D9488;
+  --color-brand-amber: #F59E0B;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-alabaster);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+}

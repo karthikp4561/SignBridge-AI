@@ -1,0 +1,33 @@
+const API_BASE = "http://127.0.0.1:8000";
+
+export async function checkHealth() {
+  const res = await fetch(`${API_BASE}/health`);
+  if (!res.ok) throw new Error("Backend offline");
+  return res.json();
+}
+
+export async function fetchSigns() {
+  const res = await fetch(`${API_BASE}/api/signs`);
+  if (!res.ok) throw new Error("Failed to load signs");
+  return res.json();
+}
+
+export async function textToSign(text, includeLandmarks = true) {
+  const res = await fetch(`${API_BASE}/api/sign/from-text`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, include_landmarks: includeLandmarks }),
+  });
+  if (!res.ok) throw new Error("Text-to-sign request failed");
+  return res.json();
+}
+
+export async function glossesToSentence(glosses, speak = true) {
+  const res = await fetch(`${API_BASE}/api/nlp/sentence`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ glosses, speak }),
+  });
+  if (!res.ok) throw new Error("Gloss-to-sentence request failed");
+  return res.json();
+}
