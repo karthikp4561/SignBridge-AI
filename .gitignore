@@ -11,3 +11,5 @@ data/landmarks/
 .ipynb_checkpoints/
 
 data/processed/
+
+signbridge.db
