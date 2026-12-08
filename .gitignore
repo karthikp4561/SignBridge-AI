@@ -9,3 +9,5 @@ data/landmarks/
 *.h5
 *.npy
 .ipynb_checkpoints/
+
+data/processed/
