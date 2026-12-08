@@ -10,9 +10,15 @@ from backend.models import User, PracticeAttempt, UserProgress
 from backend.services.nlp_tts import GlossToSpeechService
 from backend.services.learning_coach import LearningCoachService, sm2_schedule
 
+import os
+import tempfile
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
+from backend.services.speech_to_sign import SpeechToSignService
+
 # Initialize AI services once at startup
 nlp_service = GlossToSpeechService()
 coach_service = LearningCoachService()
+speech_service = SpeechToSignService()
 
 
 @asynccontextmanager
@@ -52,6 +58,10 @@ class CoachEvaluateRequest(BaseModel):
     user_id: int
     target_sign: str
     sequence: list[list[float]]  # Shape: (30, 225)
+
+class TextToSignRequest(BaseModel):
+    text: str
+    include_landmarks: bool = False
 
 
 # --- Endpoints ---
@@ -155,3 +165,29 @@ def get_user_progress(user_id: int, db: Session = Depends(get_db)):
         }
         for p in items
     ]
+
+
+@app.post("/api/sign/from-text")
+def text_to_sign(payload: TextToSignRequest):
+    return speech_service.text_to_sign_sequence(
+        payload.text, include_landmarks=payload.include_landmarks
+    )
+
+
+@app.post("/api/sign/from-audio")
+async def audio_to_sign(
+    file: UploadFile = File(...),
+    include_landmarks: bool = False,
+):
+    suffix = os.path.splitext(file.filename or "audio.wav")[1] or ".wav"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(await file.read())
+        tmp_path = tmp.name
+
+    try:
+        return speech_service.audio_to_sign_sequence(
+            tmp_path, include_landmarks=include_landmarks
+        )
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
