@@ -12,6 +12,7 @@ import {
 import { checkHealth } from "./api";
 import SpeechToSign from "./components/SpeechToSign";
 import PracticeCoach from "./components/PracticeCoach";
+import ReviewProgress from "./components/ReviewProgress";
 
 const TABS = [
   { id: "coach", label: "Practice & Learn", icon: BookOpen },
@@ -120,6 +121,8 @@ export default function App() {
             <PracticeCoach />
           ) : activeTab === "speech" ? (
             <SpeechToSign />
+          ) : activeTab === "progress" ? (
+            <ReviewProgress onPracticeSign={() => setActiveTab("coach")} />
           ) : (
             <>
               <h2 className="text-lg font-semibold text-slate-900 mb-2">

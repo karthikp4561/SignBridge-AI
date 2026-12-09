@@ -59,4 +59,10 @@ export async function evaluateSignFrames(userId, targetSign, frames) {
   });
   if (!res.ok) throw new Error("Evaluation failed");
   return res.json();
+} 
+
+export async function fetchUserProgress(userId = 1) {
+  const res = await fetch(`${API_BASE}/api/users/${userId}/progress`);
+  if (!res.ok) throw new Error("Failed to load user progress");
+  return res.json();
 }
