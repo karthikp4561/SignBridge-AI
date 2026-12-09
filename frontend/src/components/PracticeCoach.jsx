@@ -20,6 +20,9 @@ export default function PracticeCoach() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [cameraOn, setCameraOn] = useState(false);
+  const [cameras, setCameras] = useState([]);
+  const [selectedCamera, setSelectedCamera] = useState("");
+
   const [countdown, setCountdown] = useState(null);
   const [recording, setRecording] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
@@ -40,6 +43,28 @@ export default function PracticeCoach() {
       .catch(() => setError("Could not load sign list from backend."));
   }, []);
 
+  // List connected webcams
+  async function loadCameras() {
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = devices.filter((d) => d.kind === "videoinput");
+      setCameras(videoDevices);
+      if (videoDevices.length && !selectedCamera) {
+        setSelectedCamera(videoDevices[0].deviceId);
+      }
+    } catch {
+      // Ignore enumeration errors before permission is granted
+    }
+  }
+
+  useEffect(() => {
+    loadCameras();
+    navigator.mediaDevices?.addEventListener?.("devicechange", loadCameras);
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.("devicechange", loadCameras);
+    };
+  }, []);
+
   // Load reference landmark animation whenever target sign changes
   useEffect(() => {
     if (!selectedSign) return;
@@ -57,11 +82,17 @@ export default function PracticeCoach() {
     return () => stopCamera();
   }, []);
 
-  async function startCamera() {
+  async function startCamera(deviceId = selectedCamera) {
     setError("");
+    stopCamera();
     try {
+      const videoConstraints =
+        typeof deviceId === "string" && deviceId
+          ? { deviceId: { exact: deviceId }, width: 640, height: 480 }
+          : { width: 640, height: 480 };
+
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480 },
+        video: videoConstraints,
         audio: false,
       });
       streamRef.current = stream;
@@ -69,8 +100,11 @@ export default function PracticeCoach() {
         videoRef.current.srcObject = stream;
       }
       setCameraOn(true);
+
+      // Refresh device list so full webcam names appear after permission is granted
+      await loadCameras();
     } catch {
-      setError("Camera access denied. Please allow webcam permissions in your browser.");
+      setError("Camera access denied or selected webcam is unavailable.");
     }
   }
 
@@ -214,11 +248,11 @@ export default function PracticeCoach() {
             )}
           </div>
 
-          {/* Camera Controls */}
-          <div className="flex items-center justify-between gap-2">
+          {/* Camera Controls & Webcam Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {!cameraOn ? (
               <button
-                onClick={startCamera}
+                onClick={() => startCamera()}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
@@ -241,6 +275,24 @@ export default function PracticeCoach() {
                   Stop Camera
                 </button>
               </div>
+            )}
+
+            {cameras.length > 0 && (
+              <select
+                value={selectedCamera}
+                onChange={(e) => {
+                  const newId = e.target.value;
+                  setSelectedCamera(newId);
+                  if (cameraOn) startCamera(newId);
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 max-w-[220px] truncate focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+              >
+                {cameras.map((cam, idx) => (
+                  <option key={cam.deviceId} value={cam.deviceId}>
+                    {cam.label || `Camera ${idx + 1}`}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
         </div>
