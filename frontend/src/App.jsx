@@ -10,6 +10,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { checkHealth } from "./api";
+import SpeechToSign from "./components/SpeechToSign";
 
 const TABS = [
   { id: "coach", label: "Practice & Learn", icon: BookOpen },
@@ -114,13 +115,18 @@ export default function App() {
 
         {/* Active Module Container */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 min-h-[460px]">
-          <h2 className="text-lg font-semibold text-slate-900 mb-2">
-            {TABS.find((t) => t.id === activeTab)?.label}
-          </h2>
-          <p className="text-sm text-slate-500">
-            Ready to build this module view. Verify that the top-right badge shows{" "}
-            <strong className="text-emerald-700">API Connected · 50 Signs</strong>.
-          </p>
+          {activeTab === "speech" ? (
+            <SpeechToSign />
+          ) : (
+            <>
+              <h2 className="text-lg font-semibold text-slate-900 mb-2">
+                {TABS.find((t) => t.id === activeTab)?.label}
+              </h2>
+              <p className="text-sm text-slate-500">
+                Ready to build this module view.
+              </p>
+            </>
+          )}
         </div>
       </main>
     </div>

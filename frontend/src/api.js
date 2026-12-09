@@ -31,3 +31,18 @@ export async function glossesToSentence(glosses, speak = true) {
   if (!res.ok) throw new Error("Gloss-to-sentence request failed");
   return res.json();
 }
+
+export async function audioToSign(file, includeLandmarks = true) {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch(
+    `${API_BASE}/api/sign/from-audio?include_landmarks=${includeLandmarks}`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+  if (!res.ok) throw new Error("Audio-to-sign request failed");
+  return res.json();
+}
