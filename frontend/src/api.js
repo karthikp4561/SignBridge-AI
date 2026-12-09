@@ -46,3 +46,17 @@ export async function audioToSign(file, includeLandmarks = true) {
   if (!res.ok) throw new Error("Audio-to-sign request failed");
   return res.json();
 }
+
+export async function evaluateSignFrames(userId, targetSign, frames) {
+  const res = await fetch(`${API_BASE}/api/coach/evaluate-frames`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      user_id: userId,
+      target_sign: targetSign,
+      frames,
+    }),
+  });
+  if (!res.ok) throw new Error("Evaluation failed");
+  return res.json();
+}

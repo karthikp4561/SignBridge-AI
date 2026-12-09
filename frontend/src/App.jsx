@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { checkHealth } from "./api";
 import SpeechToSign from "./components/SpeechToSign";
+import PracticeCoach from "./components/PracticeCoach";
 
 const TABS = [
   { id: "coach", label: "Practice & Learn", icon: BookOpen },
@@ -115,7 +116,9 @@ export default function App() {
 
         {/* Active Module Container */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 min-h-[460px]">
-          {activeTab === "speech" ? (
+          {activeTab === "coach" ? (
+            <PracticeCoach />
+          ) : activeTab === "speech" ? (
             <SpeechToSign />
           ) : (
             <>
