@@ -66,3 +66,14 @@ export async function fetchUserProgress(userId = 1) {
   if (!res.ok) throw new Error("Failed to load user progress");
   return res.json();
 }
+
+export async function predictSignFrames(frames) {
+  const res = await fetch(`${API_BASE}/api/translate/predict-frames`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ frames }),
+  });
+  if (!res.ok) throw new Error("Sign prediction failed");
+  return res.json();
+}
+

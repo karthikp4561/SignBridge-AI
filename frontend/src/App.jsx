@@ -13,6 +13,7 @@ import { checkHealth } from "./api";
 import SpeechToSign from "./components/SpeechToSign";
 import PracticeCoach from "./components/PracticeCoach";
 import ReviewProgress from "./components/ReviewProgress";
+import LiveTranslator from "./components/LiveTranslator";
 
 const TABS = [
   { id: "coach", label: "Practice & Learn", icon: BookOpen },
@@ -119,19 +120,12 @@ export default function App() {
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 min-h-[460px]">
           {activeTab === "coach" ? (
             <PracticeCoach />
+          ) : activeTab === "translator" ? (
+            <LiveTranslator />
           ) : activeTab === "speech" ? (
             <SpeechToSign />
-          ) : activeTab === "progress" ? (
-            <ReviewProgress onPracticeSign={() => setActiveTab("coach")} />
           ) : (
-            <>
-              <h2 className="text-lg font-semibold text-slate-900 mb-2">
-                {TABS.find((t) => t.id === activeTab)?.label}
-              </h2>
-              <p className="text-sm text-slate-500">
-                Ready to build this module view.
-              </p>
-            </>
+            <ReviewProgress onPracticeSign={() => setActiveTab("coach")} />
           )}
         </div>
       </main>

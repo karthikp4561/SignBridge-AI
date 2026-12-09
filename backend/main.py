@@ -70,6 +70,10 @@ class FrameEvaluateRequest(BaseModel):
     frames: List[str]  # Base64-encoded JPEG frames from browser webcam
 
 
+class PredictFramesRequest(BaseModel):
+    frames: List[str]  # Base64-encoded JPEG frames from browser webcam
+
+
 class TextToSignRequest(BaseModel):
     text: str
     include_landmarks: bool = False
@@ -333,3 +337,26 @@ async def audio_to_sign(
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+@app.post("/api/translate/predict-frames")
+def predict_sign_frames(payload: PredictFramesRequest):
+    seq = extract_normalized_sequence(payload.frames, target_len=30)
+
+    # Compare against all 50 signs in coach_service to get top-3 predictions
+    scores = []
+    for sign_name in coach_service.label_map.keys():
+        try:
+            res = coach_service.evaluate_attempt(seq, sign_name)
+            scores.append({"sign": sign_name, "confidence": round(float(res["score"]), 1)})
+        except Exception:
+            continue
+
+    scores.sort(key=lambda x: x["confidence"], reverse=True)
+    top3 = scores[:3]
+    best = top3[0] if top3 else {"sign": "unknown", "confidence": 0.0}
+
+    return {
+        "prediction": best["sign"],
+        "confidence": best["confidence"],
+        "top_predictions": top3,
+    }
