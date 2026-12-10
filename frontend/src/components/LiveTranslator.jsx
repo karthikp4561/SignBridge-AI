@@ -9,7 +9,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { glossesToSentence, predictSignFrames } from "../api";
+import { glossesToSentence, predictSignFrames, speakRegionalText } from "../api";
 
 export default function LiveTranslator() {
   const videoRef = useRef(null);
@@ -20,12 +20,20 @@ export default function LiveTranslator() {
   const [selectedCamera, setSelectedCamera] = useState("");
 
   const [recording, setRecording] = useState(false);
+  const [countdown, setCountdown] = useState(null);
   const [predicting, setPredicting] = useState(false);
   const [capturedCount, setCapturedCount] = useState(0);
 
   const [lastResult, setLastResult] = useState(null);
   const [glosses, setGlosses] = useState([]);
   const [sentence, setSentence] = useState("");
+  const LANGUAGES = [
+  { name: "English", code: "en-IN", native: "English" },
+  { name: "Hindi", code: "hi-IN", native: "हिन्दी" },
+  { name: "Malayalam", code: "ml-IN", native: "മലയാളം" },
+  { name: "Tamil", code: "ta-IN", native: "தமிழ்" },
+];
+const [language, setLanguage] = useState("English");
   const [generatingSentence, setGeneratingSentence] = useState(false);
   const [error, setError] = useState("");
 
@@ -87,53 +95,73 @@ export default function LiveTranslator() {
   }
 
   async function handleCaptureSign() {
-    if (!cameraOn || !videoRef.current) return;
-    setError("");
-    setRecording(true);
-    setCapturedCount(0);
+  if (!cameraOn || !videoRef.current) return;
+  setError("");
+  setCapturedCount(0);
 
-    const offscreen = document.createElement("canvas");
-    offscreen.width = 320;
-    offscreen.height = 240;
-    const ctx = offscreen.getContext("2d");
-    const frames = [];
-
-    for (let i = 0; i < 30; i++) {
-      ctx.drawImage(videoRef.current, 0, 0, 320, 240);
-      frames.push(offscreen.toDataURL("image/jpeg", 0.7));
-      setCapturedCount(i + 1);
-      await new Promise((r) => setTimeout(r, 60));
-    }
-
-    setRecording(false);
-    setPredicting(true);
-
-    try {
-      const res = await predictSignFrames(frames);
-      setLastResult(res);
-      if (res.prediction && res.prediction !== "unknown") {
-        setGlosses((prev) => [...prev, res.prediction]);
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setPredicting(false);
-    }
+  // 3-2-1 countdown so you can get your hands off the mouse and into position
+  for (let c = 3; c >= 1; c--) {
+    setCountdown(c);
+    await new Promise((r) => setTimeout(r, 700));
   }
+  setCountdown(null);
+  setRecording(true);
+
+  const offscreen = document.createElement("canvas");
+  offscreen.width = 640;
+  offscreen.height = 480;
+  const ctx = offscreen.getContext("2d");
+  const frames = [];
+
+  for (let i = 0; i < 30; i++) {
+    ctx.drawImage(videoRef.current, 0, 0, 640, 480);
+    frames.push(offscreen.toDataURL("image/jpeg", 0.85));
+    setCapturedCount(i + 1);
+    await new Promise((r) => setTimeout(r, 60));
+  }
+
+  setRecording(false);
+  setPredicting(true);
+
+  try {
+    const res = await predictSignFrames(frames);
+    setLastResult(res);
+    if (res.prediction && res.prediction !== "unknown") {
+      setGlosses((prev) => [...prev, res.prediction]);
+    }
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setPredicting(false);
+  }
+}
+  function speakInBrowser(text, langName) {
+  if (!text || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const langObj = LANGUAGES.find((l) => l.name === langName) || LANGUAGES[0];
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = langObj.code;
+  utterance.rate = 0.95;
+  window.speechSynthesis.speak(utterance);
+ }
 
   async function handleBuildSentence(speak = false) {
-    if (!glosses.length) return;
-    setError("");
-    setGeneratingSentence(true);
-    try {
-      const res = await glossesToSentence(glosses, speak);
-      setSentence(res.sentence || "");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setGeneratingSentence(false);
+  if (!glosses.length) return;
+  setError("");
+  setGeneratingSentence(true);
+  try {
+    const res = await glossesToSentence(glosses, false, language);
+    const translated = res.sentence || "";
+    setSentence(translated);
+    if (speak && translated) {
+      await speakRegionalText(translated, language);
     }
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setGeneratingSentence(false);
   }
+}
 
   function removeGloss(idx) {
     setGlosses((prev) => prev.filter((_, i) => i !== idx));
@@ -192,6 +220,14 @@ export default function LiveTranslator() {
               </div>
             )}
 
+            {countdown !== null && (
+                <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
+                    <span className="text-7xl font-bold text-white drop-shadow-md">
+                        {countdown}
+                        </span>
+                        </div>
+                    )}
+
             {predicting && (
               <div className="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 text-white">
                 <Loader2 className="w-8 h-8 animate-spin text-teal-400" />
@@ -214,7 +250,7 @@ export default function LiveTranslator() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleCaptureSign}
-                  disabled={recording || predicting}
+                  disabled={recording || predicting || countdown !== null}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-medium hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
                 >
                   <CircleDot className="w-4 h-4" />
@@ -315,6 +351,28 @@ export default function LiveTranslator() {
               </div>
             )}
           </div>
+          
+          {/* Regional Language Selector */}
+<div className="flex flex-col gap-1.5">
+  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+    Output Language
+  </span>
+  <div className="grid grid-cols-4 gap-1.5">
+    {LANGUAGES.map((lang) => (
+      <button
+        key={lang.name}
+        onClick={() => setLanguage(lang.name)}
+        className={`py-1.5 px-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+          language === lang.name
+            ? "bg-teal-600 text-white shadow-2xs"
+            : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+        }`}
+      >
+        {lang.native}
+      </button>
+    ))}
+  </div>
+</div>
 
           {/* Action Buttons */}
           <div className="flex flex-wrap gap-2">
@@ -328,7 +386,7 @@ export default function LiveTranslator() {
               ) : (
                 <Sparkles className="w-4 h-4" />
               )}
-              Translate to English
+              {generatingSentence ? "Translating..." : `Translate to ${language}`}
             </button>
 
             <button
@@ -344,17 +402,17 @@ export default function LiveTranslator() {
           {/* Generated Natural Sentence */}
           <div className="p-5 rounded-2xl bg-white border border-teal-200/80 shadow-xs flex-1 flex flex-col justify-between min-h-[140px]">
             <span className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-              Natural English Sentence
+              Translated Sentence ({language})
             </span>
             <p className="text-base font-medium text-slate-900 mt-2">
               {sentence || (
                 <span className="text-slate-400 text-sm font-normal">
-                  Capture one or more signs and click Translate to English.
+                  Capture one or more signs and click Translate to {language}.
                 </span>
               )}
             </p>
           </div>
-        </div>
+          </div>
       </div>
     </div>
   );

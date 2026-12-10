@@ -1,29 +1,29 @@
 [
   {
     "model": "LSTM",
-    "val_acc": 91.25,
-    "test_acc": 86.25,
-    "precision": 88.17,
-    "recall": 86.17,
-    "f1_score": 85.79,
+    "val_acc": 90.23,
+    "test_acc": 89.08,
+    "precision": 89.01,
+    "recall": 87.88,
+    "f1_score": 87.32,
     "inference_ms": 0.07
   },
   {
     "model": "GRU",
-    "val_acc": 92.5,
-    "test_acc": 87.5,
-    "precision": 88.3,
-    "recall": 87.17,
-    "f1_score": 85.97,
-    "inference_ms": 0.07
+    "val_acc": 92.53,
+    "test_acc": 89.08,
+    "precision": 91.45,
+    "recall": 88.94,
+    "f1_score": 88.72,
+    "inference_ms": 0.06
   },
   {
     "model": "Transformer",
-    "val_acc": 95.0,
-    "test_acc": 93.75,
-    "precision": 94.9,
-    "recall": 93.5,
-    "f1_score": 93.14,
-    "inference_ms": 0.05
+    "val_acc": 95.98,
+    "test_acc": 95.4,
+    "precision": 96.68,
+    "recall": 95.15,
+    "f1_score": 94.91,
+    "inference_ms": 0.07
   }
 ]

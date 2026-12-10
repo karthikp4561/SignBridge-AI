@@ -7,6 +7,8 @@ from typing import List
 import cv2
 import mediapipe as mp
 import numpy as np
+import torch
+import torch.nn.functional as F
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -17,12 +19,23 @@ from backend.models import User, PracticeAttempt, UserProgress
 from backend.services.nlp_tts import GlossToSpeechService
 from backend.services.learning_coach import LearningCoachService, sm2_schedule
 from backend.services.speech_to_sign import SpeechToSignService
+from ml.models.architectures import SignTransformer
+from fastapi.responses import Response
 
 # Initialize AI services once at startup
 nlp_service = GlossToSpeechService()
 coach_service = LearningCoachService()
 speech_service = SpeechToSignService()
 mp_holistic = mp.solutions.holistic
+
+# Load trained PyTorch SignTransformer (Module 1)
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+idx_to_label = {v: k for k, v in coach_service.label_map.items()}
+sign_model = SignTransformer(input_dim=225, num_classes=len(idx_to_label)).to(device)
+sign_model.load_state_dict(
+    torch.load("ml/models/checkpoints/best_transformer.pt", map_location=device, weights_only=True)
+)
+sign_model.eval()
 
 
 @asynccontextmanager
@@ -54,9 +67,9 @@ class UserCreate(BaseModel):
 
 
 class GlossRequest(BaseModel):
-    glosses: list[str]
+    glosses: List[str]
     speak: bool = False
-
+    language: str = "English"
 
 class CoachEvaluateRequest(BaseModel):
     user_id: int
@@ -75,13 +88,21 @@ class PredictFramesRequest(BaseModel):
 
 
 class TextToSignRequest(BaseModel):
-    text: str
+    text: str   
     include_landmarks: bool = False
+
+class TTSRequest(BaseModel):
+    text: str
+    language: str = "English"
 
 
 # --- Helper: Extract Shoulder-Normalized (30, 225) Landmarks from Webcam Frames ---
-def extract_normalized_sequence(frames_b64: List[str], target_len: int = 30) -> np.ndarray:
+def extract_normalized_sequence(
+    frames_b64: List[str], target_len: int = 30, require_hands: bool = False
+) -> np.ndarray:
     seq = []
+    fallback_seq = []
+
     with mp_holistic.Holistic(
         static_image_mode=False,
         model_complexity=1,
@@ -100,45 +121,53 @@ def extract_normalized_sequence(frames_b64: List[str], target_len: int = 30) -> 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             res = holistic.process(rgb)
 
-            pose = np.zeros((33, 3), dtype=np.float32)
-            lh = np.zeros((21, 3), dtype=np.float32)
-            rh = np.zeros((21, 3), dtype=np.float32)
+            parts = {
+                "pose": np.zeros((33, 3), dtype=np.float32),
+                "left_hand": np.zeros((21, 3), dtype=np.float32),
+                "right_hand": np.zeros((21, 3), dtype=np.float32),
+            }
 
             if res.pose_landmarks:
-                pose = np.array(
+                parts["pose"] = np.array(
                     [[lm.x, lm.y, lm.z] for lm in res.pose_landmarks.landmark],
                     dtype=np.float32,
                 )
             if res.left_hand_landmarks:
-                lh = np.array(
+                parts["left_hand"] = np.array(
                     [[lm.x, lm.y, lm.z] for lm in res.left_hand_landmarks.landmark],
                     dtype=np.float32,
                 )
             if res.right_hand_landmarks:
-                rh = np.array(
+                parts["right_hand"] = np.array(
                     [[lm.x, lm.y, lm.z] for lm in res.right_hand_landmarks.landmark],
                     dtype=np.float32,
                 )
 
-            # Shoulder normalization (matches prepare_dataset.py)
-            left_sh, right_sh = pose[11], pose[12]
-            center = (left_sh + right_sh) / 2.0
-            scale = float(np.linalg.norm(left_sh[:2] - right_sh[:2]))
-            if scale < 1e-4:
-                scale = 1.0
+            # Shoulder normalization (exact match with ml/realtime_inference.py)
+            left_sh, right_sh = parts["pose"][11], parts["pose"][12]
+            if np.any(left_sh) and np.any(right_sh):
+                origin = (left_sh + right_sh) / 2.0
+                scale = float(np.linalg.norm(left_sh[:2] - right_sh[:2]))
+                if scale < 1e-6:
+                    scale = 1.0
+                for key in parts:
+                    mask = np.any(parts[key] != 0.0, axis=1)
+                    parts[key][mask] = (parts[key][mask] - origin) / scale
 
-            pose = (pose - center) / scale
-            if res.left_hand_landmarks:
-                lh = (lh - center) / scale
-            if res.right_hand_landmarks:
-                rh = (rh - center) / scale
+            keypoints = np.concatenate(
+                [parts["pose"].flatten(), parts["left_hand"].flatten(), parts["right_hand"].flatten()]
+            )
+            fallback_seq.append(keypoints)
 
-            seq.append(np.concatenate([pose.flatten(), lh.flatten(), rh.flatten()]))
+            hands_visible = res.left_hand_landmarks or res.right_hand_landmarks
+            if not require_hands or hands_visible:
+                seq.append(keypoints)
 
-    if not seq:
+    chosen = seq if len(seq) >= 5 else fallback_seq
+    if not chosen:
         return np.zeros((target_len, 225), dtype=np.float32)
 
-    seq_arr = np.array(seq, dtype=np.float32)
+    seq_arr = np.array(chosen, dtype=np.float32)
     indices = np.linspace(0, len(seq_arr) - 1, target_len).astype(int)
     return seq_arr[indices]
 
@@ -170,10 +199,14 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)):
 
 @app.post("/api/nlp/sentence")
 def glosses_to_sentence(payload: GlossRequest):
-    sentence = nlp_service.glosses_to_sentence(payload.glosses)
-    if payload.speak and sentence:
-        nlp_service.speak_async(sentence)
-    return {"glosses": payload.glosses, "sentence": sentence}
+    sentence = nlp_service.glosses_to_sentence(
+        payload.glosses, language=payload.language
+    )
+    return {
+        "glosses": payload.glosses,
+        "language": payload.language,
+        "sentence": sentence,
+    }
 
 
 @app.post("/api/coach/evaluate")
@@ -340,19 +373,32 @@ async def audio_to_sign(
 
 @app.post("/api/translate/predict-frames")
 def predict_sign_frames(payload: PredictFramesRequest):
-    seq = extract_normalized_sequence(payload.frames, target_len=30)
+    seq = extract_normalized_sequence(payload.frames, target_len=30, require_hands=True)
 
-    # Compare against all 50 signs in coach_service to get top-3 predictions
-    scores = []
-    for sign_name in coach_service.label_map.keys():
+    # 1. PyTorch SignTransformer probabilities
+    inp = torch.tensor(np.array([seq]), dtype=torch.float32, device=device)
+    with torch.no_grad():
+        probs = F.softmax(sign_model(inp), dim=1)[0].cpu().numpy()
+
+    # 2. Take top-10 Transformer candidates + combine with DTW score for robustness
+    top_k_indices = np.argsort(probs)[::-1][:10]
+    combined = []
+
+    for idx in top_k_indices:
+        sign_name = idx_to_label[int(idx)]
+        tf_conf = float(probs[idx]) * 100.0
         try:
-            res = coach_service.evaluate_attempt(seq, sign_name)
-            scores.append({"sign": sign_name, "confidence": round(float(res["score"]), 1)})
+            dtw_res = coach_service.evaluate_attempt(seq, sign_name)
+            dtw_score = float(dtw_res["score"])
         except Exception:
-            continue
+            dtw_score = 0.0
 
-    scores.sort(key=lambda x: x["confidence"], reverse=True)
-    top3 = scores[:3]
+        # Hybrid score: 60% SignTransformer + 40% DTW
+        final_score = round(0.6 * tf_conf + 0.4 * dtw_score, 1)
+        combined.append({"sign": sign_name, "confidence": final_score})
+
+    combined.sort(key=lambda x: x["confidence"], reverse=True)
+    top3 = combined[:3]
     best = top3[0] if top3 else {"sign": "unknown", "confidence": 0.0}
 
     return {
@@ -360,3 +406,7 @@ def predict_sign_frames(payload: PredictFramesRequest):
         "confidence": best["confidence"],
         "top_predictions": top3,
     }
+@app.post("/api/nlp/tts")
+def text_to_speech(payload: TTSRequest):
+    audio_bytes = nlp_service.synthesize_mp3(payload.text, language=payload.language)
+    return Response(content=audio_bytes, media_type="audio/mpeg")

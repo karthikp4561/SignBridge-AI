@@ -112,7 +112,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-xs">
             <CheckCircle2 className="w-4 h-4 text-teal-600" />
-            <span>Model: SignTransformer · 93.75% Test Acc</span>
+            <span>Model: SignTransformer · 95.40% Test Acc</span>
           </div>
         </div>
 

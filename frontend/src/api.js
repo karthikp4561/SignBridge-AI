@@ -22,14 +22,28 @@ export async function textToSign(text, includeLandmarks = true) {
   return res.json();
 }
 
-export async function glossesToSentence(glosses, speak = true) {
+export async function glossesToSentence(glosses, speak = false, language = "English") {
   const res = await fetch(`${API_BASE}/api/nlp/sentence`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ glosses, speak }),
+    body: JSON.stringify({ glosses, speak, language }),
   });
-  if (!res.ok) throw new Error("Gloss-to-sentence request failed");
+  if (!res.ok) throw new Error("Failed to translate glosses to sentence");
   return res.json();
+}
+
+export async function speakRegionalText(text, language = "English") {
+  const res = await fetch(`${API_BASE}/api/nlp/tts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, language }),
+  });
+  if (!res.ok) throw new Error("Failed to generate speech audio");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  audio.onended = () => URL.revokeObjectURL(url);
+  await audio.play();
 }
 
 export async function audioToSign(file, includeLandmarks = true) {
