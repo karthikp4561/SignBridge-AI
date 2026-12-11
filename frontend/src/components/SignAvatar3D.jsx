@@ -11,8 +11,16 @@ const TWO_PI = Math.PI * 2;
 
 const CAMERA_PRESETS = {
   front: { label: "Front", pos: [0, 0.42, 1.55], target: [0, 0.36, 0] },
+  leftHand: { label: "Left Hand", pos: [0.3, 0.38, 0.88], target: [0.16, 0.36, 0.2] },
+  rightHand: { label: "Right Hand", pos: [-0.3, 0.38, 0.88], target: [-0.16, 0.36, 0.2] },
   threeQuarter: { label: "3/4 View", pos: [0.85, 0.46, 1.35], target: [0, 0.36, 0] },
   profile: { label: "Profile", pos: [1.5, 0.42, 0.15], target: [0, 0.36, 0] },
+};
+
+const PART_BADGES = {
+  leftHand: "Left Hand Only",
+  rightHand: "Right Hand Only",
+  posture: "Posture & Head Only",
 };
 
 const EXPRESSIONS = ["Neutral", "Question", "Affirming", "Emphatic"];
@@ -115,7 +123,6 @@ function isZeroTriple(arr, base) {
   );
 }
 
-// Check if a 21-landmark hand block has active finger coordinates (handles wrist-centered [0,0,0] hands)
 function hasActiveHandBlock(flat, startJointIdx) {
   for (let j = 1; j < 21; j++) {
     if (!isZeroTriple(flat, (startJointIdx + j) * 3)) return true;
@@ -130,7 +137,6 @@ function isJointValidInFrame(frame, jointIdx) {
   return hasActiveHandBlock(frame, 54);
 }
 
-// Fill brief MediaPipe hand tracking dropouts (up to 4 frames) and apply 3-tap temporal denoising
 function cleanAndSmoothSequence(rawFrames) {
   if (!rawFrames || rawFrames.length === 0) return [];
   const n = rawFrames.length;
@@ -159,8 +165,8 @@ function cleanAndSmoothSequence(rawFrames) {
     }
   };
 
-  fillHandDropouts(33); // Left hand
-  fillHandDropouts(54); // Right hand
+  fillHandDropouts(33);
+  fillHandDropouts(54);
 
   if (n < 3) return cleaned;
 
@@ -186,7 +192,6 @@ function cleanAndSmoothSequence(rawFrames) {
   return smoothed;
 }
 
-// Evaluate uniform Catmull-Rom cubic spline at t in [0, 1] across 4 control scalars
 function catmullRomScalar(p0, p1, p2, p3, t) {
   const t2 = t * t;
   const t3 = t2 * t;
@@ -199,7 +204,6 @@ function catmullRomScalar(p0, p1, p2, p3, t) {
   );
 }
 
-// Upsample sequence using C1-continuous Catmull-Rom splines (with linear fallback at boundaries/dropouts)
 function sampleSplineFrame(frames, exactPos) {
   const n = frames.length;
   if (n === 1) return frames[0];
@@ -353,7 +357,6 @@ function aimArmBone(bone, restLocalDir, pA, pB, slerpAlpha = 0.85) {
   bone.updateMatrixWorld(false);
 }
 
-// Orient hand bone using 3-axis Swing + Twist so palm normal faces the exact ISL signing direction
 function orientHandSwingTwist(handBone, handCalib, handPts, isLeft, slerpAlpha = 0.85) {
   if (!handBone || !handBone.parent || !handCalib) return;
 
@@ -417,7 +420,6 @@ function orientHandSwingTwist(handBone, handCalib, handPts, isLeft, slerpAlpha =
   handBone.updateMatrixWorld(false);
 }
 
-// Full 2-DOF Thumb Opposition: swings Thumb1 in the palmar/radial opposition cone + pronates toward palm
 function orientThumbBase2Dof(
   thumbBone,
   thumbCalib,
@@ -430,12 +432,10 @@ function orientThumbBase2Dof(
 ) {
   if (!thumbBone || !thumbBone.parent || !thumbCalib) return false;
 
-  // Blend CMC->MCP (v0) with MCP->IP (v1) to suppress basal webcam noise
   SCRATCH.thumbTargetDir.copy(v0).multiplyScalar(0.72).addScaledVector(v1, 0.28);
   if (SCRATCH.thumbTargetDir.lengthSq() < 1e-7) return false;
   SCRATCH.thumbTargetDir.normalize();
 
-  // Project onto hand anatomical basis and clamp to human CMC workspace limits
   const cFwd = THREE.MathUtils.clamp(SCRATCH.thumbTargetDir.dot(palmFwd), -0.35, 0.96);
   const cAcross = THREE.MathUtils.clamp(SCRATCH.thumbTargetDir.dot(palmAcross), -0.92, 0.82);
   const cNorm = THREE.MathUtils.clamp(SCRATCH.thumbTargetDir.dot(palmNorm), -0.16, 0.94);
@@ -452,7 +452,6 @@ function orientThumbBase2Dof(
   SCRATCH.swingQuat.setFromUnitVectors(thumbCalib.restFwdLocal, SCRATCH.localFwd);
   SCRATCH.targetQuat.copy(SCRATCH.swingQuat);
 
-  // Natural axial pronation as thumb sweeps across the palm (cAcross > 0)
   const pronationAngle = THREE.MathUtils.clamp((cAcross + 0.25) * 0.42, -0.15, 0.55);
   SCRATCH.twistQuat.setFromAxisAngle(SCRATCH.localFwd, pronationAngle);
   SCRATCH.targetQuat.premultiply(SCRATCH.twistQuat);
@@ -522,7 +521,6 @@ function updateFingerArticulation(fingerConfigs, thumbCalib, handPts, isLeft, sl
     SCRATCH.v2.normalize();
 
     if (f.isThumb) {
-      // 1. Base CMC/MCP 2-DOF opposition
       const used2Dof = orientThumbBase2Dof(
         b1,
         thumbCalib,
@@ -534,7 +532,6 @@ function updateFingerArticulation(fingerConfigs, thumbCalib, handPts, isLeft, sl
         slerpAlpha
       );
 
-      // 2. MCP (b2) and IP (b3) hinge flexion with biomechanical coupling
       const rawCurl2 = Math.acos(THREE.MathUtils.clamp(SCRATCH.v0.dot(SCRATCH.v1), -1, 1));
       const rawCurl3 = Math.acos(THREE.MathUtils.clamp(SCRATCH.v1.dot(SCRATCH.v2), -1, 1));
 
@@ -562,7 +559,6 @@ function updateFingerArticulation(fingerConfigs, thumbCalib, handPts, isLeft, sl
       continue;
     }
 
-    // Fingers (Index, Middle, Ring, Pinky): MCP, PIP, and tendon-coupled DIP
     const a0 = sagittalAngle(SCRATCH.v0, SCRATCH.palmFwd, SCRATCH.palmNorm);
     const a1 = sagittalAngle(SCRATCH.v1, SCRATCH.palmFwd, SCRATCH.palmNorm);
     const a2 = sagittalAngle(SCRATCH.v2, SCRATCH.palmFwd, SCRATCH.palmNorm);
@@ -570,10 +566,8 @@ function updateFingerArticulation(fingerConfigs, thumbCalib, handPts, isLeft, sl
     const curl1 = THREE.MathUtils.clamp(a0, -0.18, 1.62);
     const curl2 = THREE.MathUtils.clamp(wrapAngleRad(a1 - a0), 0.0, 1.92);
     const rawCurl3 = THREE.MathUtils.clamp(wrapAngleRad(a2 - a1), 0.0, 1.45);
-    // Biomechanical DIP-PIP tendon coupling (~0.67x PIP flexion blended with landmark angle)
     const curl3 = THREE.MathUtils.clamp(0.45 * rawCurl3 + 0.55 * (0.67 * curl2), 0.0, 1.45);
 
-    // Calibrated lateral splay at MCP knuckle relative to skeleton's bind-pose finger spacing
     const spreadFactor = Math.max(0, 1 - curl1 / 1.05);
     const lateralDelta = SCRATCH.v0.dot(SCRATCH.palmAcross) - f.restLateralBias;
     const splay1 = THREE.MathUtils.clamp(lateralDelta * 0.85 * spreadFactor, -0.24, 0.24);
@@ -621,6 +615,7 @@ export default function SignAvatar3D({
   signLabel = "",
   isPlaying = true,
   speed = 1,
+  focusPart = "full",
 }) {
   const mountRef = useRef(null);
   const controlsRef = useRef(null);
@@ -640,8 +635,9 @@ export default function SignAvatar3D({
     parsedFrames: [],
     isPlaying,
     speed,
-    frameFloat: 0,
     expression: "Neutral",
+    focusPart: "full",
+    frameFloat: 0,
   });
 
   useEffect(() => {
@@ -678,11 +674,22 @@ export default function SignAvatar3D({
   }, [expression]);
 
   useEffect(() => {
+    stateRef.current.focusPart = focusPart;
+    if (focusPart === "leftHand") {
+      applyCameraPreset("leftHand");
+    } else if (focusPart === "rightHand") {
+      applyCameraPreset("rightHand");
+    } else {
+      applyCameraPreset("front");
+    }
+  }, [focusPart]);
+
+  useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
     const width = container.clientWidth || 560;
-    const height = container.clientHeight || 400;
+    const height = container.clientHeight || 340;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf4f6f9);
@@ -702,7 +709,7 @@ export default function SignAvatar3D({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...CAMERA_PRESETS.front.target);
     controls.enableDamping = true;
-    controls.minDistance = 0.7;
+    controls.minDistance = 0.35;
     controls.maxDistance = 3.5;
     controls.update();
     controlsRef.current = controls;
@@ -835,7 +842,6 @@ export default function SignAvatar3D({
           };
         }
 
-        // Measure bind-pose thumb base calibration for 2-DOF opposition
         const thumbSpec = fingers.find((f) => f.isThumb);
         const thb1 = thumbSpec?.bones[0] || null;
         const thb2 = thumbSpec?.bones[1] || null;
@@ -854,7 +860,6 @@ export default function SignAvatar3D({
           const axis3 = calibrateBoneAxis(b3, null, axis2);
           const limbAxes = [axis1, axis2, axis3];
 
-          // Measure each finger's actual bind-pose lateral offset from the FBX skeleton
           if (!f.isThumb && b1 && b2) {
             const p1W = new THREE.Vector3();
             const p2W = new THREE.Vector3();
@@ -1019,10 +1024,37 @@ export default function SignAvatar3D({
       }
     }
 
+    function parkLeftArmSide(alpha = 0.35) {
+      SCRATCH.v0.set(0.22, 0.48, 0);
+      SCRATCH.v1.set(0.27, 0.19, 0.02);
+      SCRATCH.v2.set(0.25, -0.06, 0.05);
+      aimArmBone(rigData.leftArm, rigData.leftArmAxis, SCRATCH.v0, SCRATCH.v1, alpha);
+      aimArmBone(rigData.leftForeArm, rigData.leftForeArmAxis, SCRATCH.v1, SCRATCH.v2, alpha);
+      if (rigData.leftHand && rigData.leftHandCalib) {
+        rigData.leftHand.quaternion.slerp(rigData.leftHandCalib.restQuat, alpha);
+      }
+      relaxFingers(rigData.leftFingers, alpha);
+    }
+
+    function parkRightArmSide(alpha = 0.35) {
+      SCRATCH.v0.set(-0.22, 0.48, 0);
+      SCRATCH.v1.set(-0.27, 0.19, 0.02);
+      SCRATCH.v2.set(-0.25, -0.06, 0.05);
+      aimArmBone(rigData.rightArm, rigData.rightArmAxis, SCRATCH.v0, SCRATCH.v1, alpha);
+      aimArmBone(rigData.rightForeArm, rigData.rightForeArmAxis, SCRATCH.v1, SCRATCH.v2, alpha);
+      if (rigData.rightHand && rigData.rightHandCalib) {
+        rigData.rightHand.quaternion.slerp(rigData.rightHandCalib.restQuat, alpha);
+      }
+      relaxFingers(rigData.rightFingers, alpha);
+    }
+
     function updateRigPose(frameData) {
       if (!activeModel || !rigData) return;
       activeModel.updateMatrixWorld(true);
-      updateBlendshapes(stateRef.current.expression);
+
+      const part = stateRef.current.focusPart;
+      const showFace = part === "full" || part === "posture";
+      updateBlendshapes(showFace ? stateRef.current.expression : "Neutral");
 
       if (!frameData) {
         SCRATCH.v0.set(0.22, 0.48, 0);
@@ -1049,48 +1081,61 @@ export default function SignAvatar3D({
       }
 
       const { pose, leftHand, rightHand } = frameData;
+      const runLeft = part === "full" || part === "leftHand" || part === "posture";
+      const runRight = part === "full" || part === "rightHand" || part === "posture";
+      const articulateFingers = part !== "posture";
 
-      if (pose[11] && pose[13]) {
-        aimArmBone(rigData.leftArm, rigData.leftArmAxis, pose[11], pose[13]);
-        if (pose[15]) {
-          aimArmBone(rigData.leftForeArm, rigData.leftForeArmAxis, pose[13], pose[15]);
+      if (runLeft) {
+        if (pose[11] && pose[13]) {
+          aimArmBone(rigData.leftArm, rigData.leftArmAxis, pose[11], pose[13]);
+          if (pose[15]) {
+            aimArmBone(rigData.leftForeArm, rigData.leftForeArmAxis, pose[13], pose[15]);
+          }
         }
-      }
-
-      if (pose[12] && pose[14]) {
-        aimArmBone(rigData.rightArm, rigData.rightArmAxis, pose[12], pose[14]);
-        if (pose[16]) {
-          aimArmBone(rigData.rightForeArm, rigData.rightForeArmAxis, pose[14], pose[16]);
+        if (articulateFingers && leftHand) {
+          orientHandSwingTwist(rigData.leftHand, rigData.leftHandCalib, leftHand, true);
+          updateFingerArticulation(rigData.leftFingers, rigData.leftThumbCalib, leftHand, true);
+        } else {
+          if (rigData.leftHand && rigData.leftHandCalib) {
+            rigData.leftHand.quaternion.slerp(rigData.leftHandCalib.restQuat, 0.25);
+          }
+          relaxFingers(rigData.leftFingers, 0.25);
         }
-      }
-
-      if (leftHand) {
-        orientHandSwingTwist(rigData.leftHand, rigData.leftHandCalib, leftHand, true);
-        updateFingerArticulation(rigData.leftFingers, rigData.leftThumbCalib, leftHand, true);
       } else {
-        if (rigData.leftHand && rigData.leftHandCalib) {
-          rigData.leftHand.quaternion.slerp(rigData.leftHandCalib.restQuat, 0.2);
-        }
-        relaxFingers(rigData.leftFingers, 0.2);
+        parkLeftArmSide(0.35);
       }
 
-      if (rightHand) {
-        orientHandSwingTwist(rigData.rightHand, rigData.rightHandCalib, rightHand, false);
-        updateFingerArticulation(rigData.rightFingers, rigData.rightThumbCalib, rightHand, false);
+      if (runRight) {
+        if (pose[12] && pose[14]) {
+          aimArmBone(rigData.rightArm, rigData.rightArmAxis, pose[12], pose[14]);
+          if (pose[16]) {
+            aimArmBone(rigData.rightForeArm, rigData.rightForeArmAxis, pose[14], pose[16]);
+          }
+        }
+        if (articulateFingers && rightHand) {
+          orientHandSwingTwist(rigData.rightHand, rigData.rightHandCalib, rightHand, false);
+          updateFingerArticulation(rigData.rightFingers, rigData.rightThumbCalib, rightHand, false);
+        } else {
+          if (rigData.rightHand && rigData.rightHandCalib) {
+            rigData.rightHand.quaternion.slerp(rigData.rightHandCalib.restQuat, 0.25);
+          }
+          relaxFingers(rigData.rightFingers, 0.25);
+        }
       } else {
-        if (rigData.rightHand && rigData.rightHandCalib) {
-          rigData.rightHand.quaternion.slerp(rigData.rightHandCalib.restQuat, 0.2);
-        }
-        relaxFingers(rigData.rightFingers, 0.2);
+        parkRightArmSide(0.35);
       }
 
-      if (rigData.head && rigData.headRestQuat && pose[0]) {
-        const yaw = THREE.MathUtils.clamp(pose[0].x * 0.4, -0.25, 0.25);
-        const pitch = THREE.MathUtils.clamp(-pose[0].y * 0.15, -0.15, 0.15);
-        SCRATCH.euler.set(pitch, yaw, 0, "YXZ");
-        SCRATCH.swingQuat.setFromEuler(SCRATCH.euler);
-        SCRATCH.targetQuat.copy(rigData.headRestQuat).multiply(SCRATCH.swingQuat);
-        rigData.head.quaternion.slerp(SCRATCH.targetQuat, 0.3);
+      if (rigData.head && rigData.headRestQuat) {
+        if (showFace && pose[0]) {
+          const yaw = THREE.MathUtils.clamp(pose[0].x * 0.4, -0.25, 0.25);
+          const pitch = THREE.MathUtils.clamp(-pose[0].y * 0.15, -0.15, 0.15);
+          SCRATCH.euler.set(pitch, yaw, 0, "YXZ");
+          SCRATCH.swingQuat.setFromEuler(SCRATCH.euler);
+          SCRATCH.targetQuat.copy(rigData.headRestQuat).multiply(SCRATCH.swingQuat);
+          rigData.head.quaternion.slerp(SCRATCH.targetQuat, 0.3);
+        } else {
+          rigData.head.quaternion.slerp(rigData.headRestQuat, 0.25);
+        }
       }
     }
 
@@ -1111,7 +1156,7 @@ export default function SignAvatar3D({
           Math.round((fpsCounter * 1000) / (now - fpsTimer))
         );
         if (fpsBadgeRef.current) {
-          fpsBadgeRef.current.textContent = `3D Sign Avatar · ${measuredFps} FPS`;
+          fpsBadgeRef.current.textContent = `${measuredFps} FPS`;
         }
         fpsCounter = 0;
         fpsTimer = now;
@@ -1140,7 +1185,7 @@ export default function SignAvatar3D({
     const observer = new ResizeObserver(() => {
       if (!container) return;
       const w = container.clientWidth || 560;
-      const h = container.clientHeight || 400;
+      const h = container.clientHeight || 340;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -1172,58 +1217,35 @@ export default function SignAvatar3D({
   }
 
   return (
-    <div className="relative w-full h-[400px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-inner">
-      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-
-      <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="flex items-center gap-2 pointer-events-auto">
-          <span
-            ref={fpsBadgeRef}
-            className="px-2.5 py-1 rounded-lg bg-white/95 border border-slate-200 text-[11px] font-semibold text-slate-800 shadow-2xs"
-          >
-            3D Sign Avatar · 60 FPS
-          </span>
+    <div className="w-full rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-inner flex flex-col">
+      {/* Top Camera Angle Toolbar (Outside Canvas so Avatar is Never Blocked) */}
+      <div className="px-3 py-2 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
           {signLabel && (
-            <span className="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-xs font-semibold capitalize shadow-2xs">
+            <span className="px-2.5 py-0.5 rounded-md bg-teal-600 text-white text-xs font-semibold capitalize">
               {signLabel}
             </span>
           )}
-          {avatarStatus === "loaded" && (
-            <span
-              className="px-2 py-1 rounded-lg bg-white/95 border border-slate-200 text-[10px] font-medium text-slate-600 shadow-2xs"
-              title="Calibrated finger phalanx bones"
-            >
-              {fingerBoneCount}/30 Finger Bones
+          {PART_BADGES[focusPart] && (
+            <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[11px] font-semibold">
+              {PART_BADGES[focusPart]}
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/95 border border-slate-200 text-[11px] font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700 transition cursor-pointer shadow-2xs"
-            title="Load a rigged character .fbx or .glb file"
-          >
-            <FolderOpen className="w-3.5 h-3.5 text-teal-600" />
-            Load Avatar
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".fbx,.glb,.gltf"
-            onChange={handleLocalModelSelect}
-            className="hidden"
-          />
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1 bg-white/95 p-1 rounded-lg border border-slate-200 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+            View:
+          </span>
           {Object.entries(CAMERA_PRESETS).map(([key, item]) => (
             <button
               key={key}
               type="button"
               onClick={() => applyCameraPreset(key)}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition cursor-pointer ${
+              className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
                 activePreset === key
                   ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
               }`}
             >
               {item.label}
@@ -1232,7 +1254,7 @@ export default function SignAvatar3D({
           <button
             type="button"
             onClick={() => applyCameraPreset("front")}
-            className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+            className="p-1 rounded-md bg-white border border-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
             title="Reset Camera"
           >
             <RotateCcw className="w-3 h-3" />
@@ -1240,34 +1262,61 @@ export default function SignAvatar3D({
         </div>
       </div>
 
-      {avatarStatus === "missing" && (
-        <div className="absolute inset-0 flex items-center justify-center p-6 pointer-events-none">
-          <div className="pointer-events-auto max-w-md p-5 rounded-2xl bg-white/95 backdrop-blur-xs border border-slate-200 shadow-lg text-center flex flex-col items-center gap-3">
-            <h4 className="text-sm font-semibold text-slate-900">
-              Load Your Rigged 3D Character (.fbx or .glb)
-            </h4>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Click <strong>Load Avatar</strong> below to select <code>model.fbx</code>—or save it
-              permanently to{" "}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 text-teal-700">
-                frontend/public/models/sign_avatar.fbx
-              </code>
-              .
-            </p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition cursor-pointer"
-            >
-              <FolderOpen className="w-4 h-4" />
-              Select Character File
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Unobstructed 3D WebGL Viewport */}
+      <div className="relative w-full h-[340px] bg-slate-100">
+        <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
-      <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1 bg-white/95 px-2 py-1 rounded-lg border border-slate-200 shadow-2xs">
+        {/* Minimal Corner Telemetry Pills */}
+        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
+          <span
+            ref={fpsBadgeRef}
+            className="px-2 py-0.5 rounded-md bg-white/90 border border-slate-200/80 text-[10px] font-semibold text-slate-700"
+          >
+            60 FPS
+          </span>
+          {avatarStatus === "loaded" && (
+            <span className="px-2 py-0.5 rounded-md bg-white/90 border border-slate-200/80 text-[10px] font-medium text-slate-600">
+              {fingerBoneCount}/30 Bones
+            </span>
+          )}
+        </div>
+
+        <span
+          ref={frameBadgeRef}
+          style={{ display: "none" }}
+          className="absolute bottom-2.5 right-2.5 bg-white/90 px-2 py-0.5 rounded-md border border-slate-200/80 font-mono text-[10px] text-slate-700 pointer-events-none"
+        />
+
+        {avatarStatus === "missing" && (
+          <div className="absolute inset-0 flex items-center justify-center p-6">
+            <div className="max-w-md p-5 rounded-2xl bg-white/95 backdrop-blur-xs border border-slate-200 shadow-lg text-center flex flex-col items-center gap-3">
+              <h4 className="text-sm font-semibold text-slate-900">
+                Load Your Rigged 3D Character (.fbx or .glb)
+              </h4>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Click <strong>Load Avatar</strong> below to select <code>model.fbx</code>—or save it
+                permanently to{" "}
+                <code className="px-1.5 py-0.5 rounded bg-slate-100 text-teal-700">
+                  frontend/public/models/sign_avatar.fbx
+                </code>
+                .
+              </p>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition cursor-pointer"
+              >
+                <FolderOpen className="w-4 h-4" />
+                Select Character File
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Expression & Avatar File Bar (Outside Canvas) */}
+      <div className="px-3 py-2 bg-slate-50 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
             Expression:
           </span>
@@ -1282,7 +1331,7 @@ export default function SignAvatar3D({
               className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition cursor-pointer ${
                 expression === expr
                   ? "bg-teal-600 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
               }`}
             >
               {expr}
@@ -1290,11 +1339,24 @@ export default function SignAvatar3D({
           ))}
         </div>
 
-        <span
-          ref={frameBadgeRef}
-          style={{ display: "none" }}
-          className="bg-white/95 px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-[11px] text-slate-700 shadow-2xs"
-        />
+        <div>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-700 hover:border-teal-500 hover:text-teal-700 transition cursor-pointer"
+            title="Load a rigged character .fbx or .glb file"
+          >
+            <FolderOpen className="w-3.5 h-3.5 text-teal-600" />
+            Load Avatar
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".fbx,.glb,.gltf"
+            onChange={handleLocalModelSelect}
+            className="hidden"
+          />
+        </div>
       </div>
     </div>
   );

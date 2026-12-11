@@ -6,17 +6,26 @@ import {
   CheckCircle2,
   ChevronRight,
   CircleDot,
+  Hand,
   Layers,
   Lightbulb,
   Loader2,
   Pause,
   Play,
   RotateCcw,
+  UserCheck,
   X,
 } from "lucide-react";
 import { evaluateSignFrames, fetchSigns, fetchUserProgress, textToSign } from "../api";
 import SignCanvas from "./SignCanvas";
 import SignAvatar3D from "./SignAvatar3D";
+
+const PART_MODES = [
+  { id: "full", label: "Full Sign", desc: "Complete two-hand & posture motion" },
+  { id: "leftHand", label: "Left Hand", desc: "Left arm & fingers isolated only" },
+  { id: "rightHand", label: "Right Hand", desc: "Right arm & fingers isolated only" },
+  { id: "posture", label: "Posture", desc: "Shoulders, arm framing & head only" },
+];
 
 const TRACK_DEFINITIONS = [
   {
@@ -131,7 +140,7 @@ const TRACK_DEFINITIONS = [
   {
     id: "everyday",
     title: "Everyday Actions & Objects",
-    keywords: [], // Catch-all for remaining signs in the 55-sign model
+    keywords: [],
   },
 ];
 
@@ -144,6 +153,7 @@ export default function PracticeCoach({
   const [progressMap, setProgressMap] = useState({});
   const [activeTrack, setActiveTrack] = useState("all");
   const [selectedSign, setSelectedSign] = useState(initialSign || "good");
+  const [focusPart, setFocusPart] = useState("full");
   const [refItem, setRefItem] = useState(null);
   const [viewMode, setViewMode] = useState("3d");
   const [isPlaying, setIsPlaying] = useState(true);
@@ -177,7 +187,6 @@ export default function PracticeCoach({
     }
   }
 
-  // Load 55 available signs and user mastery progress
   useEffect(() => {
     fetchSigns()
       .then((data) => {
@@ -192,7 +201,6 @@ export default function PracticeCoach({
     refreshProgressMap();
   }, []);
 
-  // Sync incoming sign from Review & Progress dashboard
   useEffect(() => {
     if (initialSign) {
       setSelectedSign(initialSign);
@@ -200,7 +208,6 @@ export default function PracticeCoach({
     }
   }, [initialSign, reviewQueue]);
 
-  // Classify all 55 signs into guided curriculum modules
   const tracks = useMemo(() => {
     const assigned = new Set();
     const built = TRACK_DEFINITIONS.map((def) => {
@@ -226,7 +233,6 @@ export default function PracticeCoach({
     return built.filter((t) => t.signs.length > 0);
   }, [signs]);
 
-  // Active filtered list of signs for dropdown & Next Sign stepping
   const filteredSigns = useMemo(() => {
     if (activeTrack === "due" && reviewQueue.length > 0) {
       return reviewQueue;
@@ -244,7 +250,6 @@ export default function PracticeCoach({
       ? filteredSigns[(currentIdx >= 0 ? currentIdx + 1 : 0) % filteredSigns.length]
       : null;
 
-  // List connected webcams
   async function loadCameras() {
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
@@ -266,7 +271,6 @@ export default function PracticeCoach({
     };
   }, []);
 
-  // Load reference landmark animation whenever target sign changes
   useEffect(() => {
     if (!selectedSign) return;
     setEvaluation(null);
@@ -279,7 +283,6 @@ export default function PracticeCoach({
       .catch(() => setRefItem(null));
   }, [selectedSign]);
 
-  // Clean up webcam on unmount
   useEffect(() => {
     return () => stopCamera();
   }, []);
@@ -372,9 +375,58 @@ export default function PracticeCoach({
   }
 
   const refFrames = refItem?.landmarks || refItem?.frames || [];
-  const score = Math.round(evaluation?.score ?? 0);
-  const ringOffset = 251.2 - (251.2 * score) / 100;
+
+  // Detect whether left hand and/or right hand are active in this sign's reference frames
+  const handActivity = useMemo(() => {
+    let leftActiveFrames = 0;
+    let rightActiveFrames = 0;
+    refFrames.forEach((f) => {
+      if (!f || f.length < 225) return;
+      for (let idx = 102; idx < 162; idx++) {
+        if (Math.abs(f[idx]) > 1e-4) {
+          leftActiveFrames++;
+          break;
+        }
+      }
+      for (let idx = 165; idx < 225; idx++) {
+        if (Math.abs(f[idx]) > 1e-4) {
+          rightActiveFrames++;
+          break;
+        }
+      }
+    });
+    return {
+      hasLeft: leftActiveFrames >= 3,
+      hasRight: rightActiveFrames >= 3,
+    };
+  }, [refFrames]);
+
   const regionScores = evaluation?.region_scores || {};
+  const displayedScore = useMemo(() => {
+    if (!evaluation) return 0;
+    if (focusPart === "leftHand" && regionScores.left_hand !== undefined) {
+      return Math.round(regionScores.left_hand);
+    }
+    if (focusPart === "rightHand" && regionScores.right_hand !== undefined) {
+      return Math.round(regionScores.right_hand);
+    }
+    if (focusPart === "posture") {
+      const pVal = regionScores.posture ?? regionScores.pose;
+      if (pVal !== undefined) return Math.round(pVal);
+    }
+    return Math.round(evaluation.score ?? 0);
+  }, [evaluation, focusPart, regionScores]);
+
+  const scoreTitle =
+    focusPart === "leftHand"
+      ? "Left Hand Score"
+      : focusPart === "rightHand"
+        ? "Right Hand Score"
+        : focusPart === "posture"
+          ? "Posture Score"
+          : "Overall Score";
+
+  const ringOffset = 251.2 - (251.2 * displayedScore) / 100;
   const totalMastered = signs.filter((s) => (progressMap[s]?.last_score || 0) >= 80).length;
 
   return (
@@ -386,7 +438,8 @@ export default function PracticeCoach({
             Practice Session — Guided Curriculum & Learning Coach
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Choose a lesson module below, inspect the 60 FPS 3D avatar, and perform the sign for DTW feedback.
+            Select any sign, isolate <strong>Left Hand</strong>, <strong>Right Hand</strong>, or{" "}
+            <strong>Posture</strong> on the 3D avatar, then record on camera.
           </p>
         </div>
 
@@ -438,7 +491,6 @@ export default function PracticeCoach({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-            {/* All Signs Pill */}
             <button
               type="button"
               onClick={() => handleSelectTrack("all")}
@@ -466,7 +518,6 @@ export default function PracticeCoach({
               </div>
             </button>
 
-            {/* Curriculum Tracks */}
             {tracks.map((track) => {
               const masteredInTrack = track.signs.filter(
                 (s) => (progressMap[s]?.last_score || 0) >= 80
@@ -507,7 +558,6 @@ export default function PracticeCoach({
             })}
           </div>
 
-          {/* Active SM-2 Due Review Queue Pill */}
           {reviewQueue.length > 0 && (
             <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
               <div className="flex items-center gap-2 text-amber-900">
@@ -543,9 +593,9 @@ export default function PracticeCoach({
 
       {/* Side-by-Side Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Reference Sign Animation (3D Avatar / 2D Skeleton) */}
+        {/* Left: Reference Sign Animation + Body-Part Isolation Controls */}
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-800">
               {viewMode === "3d" ? "3D Reference Sign Avatar" : "2D Reference Skeleton"}
             </h3>
@@ -576,6 +626,59 @@ export default function PracticeCoach({
             </div>
           </div>
 
+          {/* Body-Part Isolation Bar (Left Hand / Right Hand / Posture / Full Sign) */}
+          <div className="p-2 rounded-xl bg-[#FAF9F6] border border-slate-200/80 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                <Hand className="w-3 h-3 text-teal-600" />
+                Inspect Body Part Separately:
+              </span>
+              <span className="text-[11px] text-slate-500">
+                {PART_MODES.find((m) => m.id === focusPart)?.desc}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5">
+              {PART_MODES.map((mode) => {
+                const active = focusPart === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => {
+                      setViewMode("3d");
+                      setFocusPart(mode.id);
+                    }}
+                    className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center justify-center gap-1 ${
+                      active
+                        ? "bg-slate-900 text-white shadow-2xs"
+                        : "bg-white border border-slate-200 text-slate-700 hover:border-teal-500 hover:text-teal-700"
+                    }`}
+                  >
+                    {mode.id === "posture" && <UserCheck className="w-3.5 h-3.5" />}
+                    {(mode.id === "leftHand" || mode.id === "rightHand") && (
+                      <Hand className="w-3.5 h-3.5" />
+                    )}
+                    {mode.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {focusPart === "leftHand" && refFrames.length > 0 && !handActivity.hasLeft && (
+              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1">
+                Note: <strong className="capitalize">{selectedSign}</strong> is primarily performed
+                with the right hand, so the left hand remains in a supporting rest position.
+              </p>
+            )}
+            {focusPart === "rightHand" && refFrames.length > 0 && !handActivity.hasRight && (
+              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1">
+                Note: <strong className="capitalize">{selectedSign}</strong> is primarily performed
+                with the left hand, so the right hand remains in a supporting rest position.
+              </p>
+            )}
+          </div>
+
           {viewMode === "3d" ? (
             <>
               <SignAvatar3D
@@ -583,6 +686,7 @@ export default function PracticeCoach({
                 signLabel={selectedSign}
                 isPlaying={isPlaying}
                 speed={speed}
+                focusPart={focusPart}
               />
 
               {/* 3D Playback & Speed Controls */}
@@ -624,7 +728,14 @@ export default function PracticeCoach({
         {/* Right: Live Webcam Practice */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-800">Your Live Webcam Practice</h3>
+            <h3 className="text-sm font-semibold text-slate-800">
+              Your Live Webcam Practice
+              {focusPart !== "full" && (
+                <span className="ml-2 text-xs font-medium text-teal-700">
+                  ({PART_MODES.find((m) => m.id === focusPart)?.label} Focus)
+                </span>
+              )}
+            </h3>
             {recording && (
               <span className="flex items-center gap-1.5 text-xs font-semibold text-red-600">
                 <CircleDot className="w-3.5 h-3.5 animate-pulse" />
@@ -633,7 +744,7 @@ export default function PracticeCoach({
             )}
           </div>
 
-          <div className="relative h-[400px] rounded-2xl border border-slate-200 bg-slate-900 overflow-hidden flex items-center justify-center">
+          <div className="relative h-[460px] rounded-2xl border border-slate-200 bg-slate-900 overflow-hidden flex items-center justify-center">
             <video
               ref={videoRef}
               autoPlay
@@ -728,7 +839,7 @@ export default function PracticeCoach({
                   cy="48"
                   r="40"
                   fill="none"
-                  stroke={score >= 75 ? "#0D9488" : score >= 50 ? "#F59E0B" : "#EF4444"}
+                  stroke={displayedScore >= 75 ? "#0D9488" : displayedScore >= 50 ? "#F59E0B" : "#EF4444"}
                   strokeWidth="8"
                   strokeLinecap="round"
                   strokeDasharray="251.2"
@@ -736,15 +847,19 @@ export default function PracticeCoach({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-bold text-slate-900">{score}</span>
+                <span className="text-xl font-bold text-slate-900">{displayedScore}</span>
                 <span className="text-[10px] text-slate-400">/ 100</span>
               </div>
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">Overall Score</p>
+              <p className="text-xs font-medium text-slate-500">{scoreTitle}</p>
               <p className="text-sm font-semibold text-teal-700 mt-0.5 flex items-center gap-1">
                 <CheckCircle2 className="w-4 h-4" />
-                {score >= 80 ? "Great Match" : score >= 60 ? "Good Progress" : "Keep Practicing"}
+                {displayedScore >= 80
+                  ? "Great Match"
+                  : displayedScore >= 60
+                    ? "Good Progress"
+                    : "Keep Practicing"}
               </p>
             </div>
           </div>
@@ -752,13 +867,17 @@ export default function PracticeCoach({
           {/* Region Pills */}
           <div className="lg:col-span-3 flex flex-col gap-2">
             {[
-              { label: "Right Hand", val: regionScores.right_hand },
-              { label: "Left Hand", val: regionScores.left_hand },
-              { label: "Posture", val: regionScores.posture ?? regionScores.pose },
-            ].map(({ label, val }) => (
+              { id: "rightHand", label: "Right Hand", val: regionScores.right_hand },
+              { id: "leftHand", label: "Left Hand", val: regionScores.left_hand },
+              { id: "posture", label: "Posture", val: regionScores.posture ?? regionScores.pose },
+            ].map(({ id, label, val }) => (
               <div
                 key={label}
-                className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs"
+                className={`flex items-center justify-between px-3 py-1.5 rounded-xl border text-xs ${
+                  focusPart === id
+                    ? "bg-teal-50 border-teal-400"
+                    : "bg-white border-slate-200"
+                }`}
               >
                 <span className="font-medium text-slate-700">{label}</span>
                 <span className="font-semibold text-teal-700">
