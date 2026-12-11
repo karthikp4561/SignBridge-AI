@@ -7,15 +7,21 @@ import {
   CircleDot,
   Lightbulb,
   Loader2,
+  Pause,
+  Play,
   RotateCcw,
 } from "lucide-react";
 import { evaluateSignFrames, fetchSigns, textToSign } from "../api";
 import SignCanvas from "./SignCanvas";
+import SignAvatar3D from "./SignAvatar3D";
 
 export default function PracticeCoach() {
   const [signs, setSigns] = useState([]);
   const [selectedSign, setSelectedSign] = useState("good");
   const [refItem, setRefItem] = useState(null);
+  const [viewMode, setViewMode] = useState("3d");
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [speed, setSpeed] = useState(1);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -30,7 +36,7 @@ export default function PracticeCoach() {
   const [evaluation, setEvaluation] = useState(null);
   const [error, setError] = useState("");
 
-  // Load 50 available signs
+  // Load 55 available signs
   useEffect(() => {
     fetchSigns()
       .then((data) => {
@@ -69,6 +75,7 @@ export default function PracticeCoach() {
   useEffect(() => {
     if (!selectedSign) return;
     setEvaluation(null);
+    setIsPlaying(true);
     textToSign(selectedSign, true)
       .then((data) => {
         const match = data.items?.find((i) => i.type === "sign");
@@ -157,6 +164,7 @@ export default function PracticeCoach() {
     }
   }
 
+  const refFrames = refItem?.landmarks || refItem?.frames || [];
   const score = Math.round(evaluation?.score ?? 0);
   const ringOffset = 251.2 - (251.2 * score) / 100;
   const regionScores = evaluation?.region_scores || {};
@@ -170,7 +178,7 @@ export default function PracticeCoach() {
             Practice Session — Adaptive Learning Coach
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Watch the reference sign on the left, then perform it on camera for DTW scoring and feedback.
+            Inspect the 3D reference sign on the left, then perform it on camera for DTW scoring and feedback.
           </p>
         </div>
 
@@ -198,10 +206,82 @@ export default function PracticeCoach() {
 
       {/* Side-by-Side Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left: Reference Sign Animation */}
+        {/* Left: Reference Sign Animation (3D Avatar / 2D Skeleton) */}
         <div className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold text-slate-800">Reference Sign Animation</h3>
-          <SignCanvas item={refItem} />
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-800">
+              {viewMode === "3d" ? "3D Reference Sign Avatar" : "2D Reference Skeleton"}
+            </h3>
+
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setViewMode("3d")}
+                className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  viewMode === "3d"
+                    ? "bg-teal-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                3D Avatar
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("2d")}
+                className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  viewMode === "2d"
+                    ? "bg-teal-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                2D Skeleton
+              </button>
+            </div>
+          </div>
+
+          {viewMode === "3d" ? (
+            <>
+              <SignAvatar3D
+                frames={refFrames}
+                signLabel={selectedSign}
+                isPlaying={isPlaying}
+                speed={speed}
+              />
+
+              {/* 3D Playback & Speed Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() => setIsPlaying((p) => !p)}
+                  disabled={!refFrames.length}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-40 transition cursor-pointer"
+                >
+                  {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  {isPlaying ? "Pause" : "Play"}
+                </button>
+
+                <div className="flex items-center gap-1">
+                  <span className="text-[11px] font-medium text-slate-500 mr-1">Speed:</span>
+                  {[0.2, 0.3, 0.5, 1, 1.5].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSpeed(s)}
+                      className={`px-2 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                        speed === s
+                          ? "bg-teal-600 text-white"
+                          : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {s}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <SignCanvas item={refItem} />
+          )}
         </div>
 
         {/* Right: Live Webcam Practice */}
@@ -216,7 +296,7 @@ export default function PracticeCoach() {
             )}
           </div>
 
-          <div className="relative h-[340px] rounded-2xl border border-slate-200 bg-slate-900 overflow-hidden flex items-center justify-center">
+          <div className="relative h-[400px] rounded-2xl border border-slate-200 bg-slate-900 overflow-hidden flex items-center justify-center">
             <video
               ref={videoRef}
               autoPlay

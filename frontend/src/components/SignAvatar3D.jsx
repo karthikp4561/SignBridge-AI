@@ -6,6 +6,8 @@ import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { FolderOpen, RotateCcw } from "lucide-react";
 
 const DEFAULT_UP = new THREE.Vector3(0, 1, 0);
+const TARGET_PLAYBACK_FPS = 60;
+const TWO_PI = Math.PI * 2;
 
 const CAMERA_PRESETS = {
   front: { label: "Front", pos: [0, 0.42, 1.55], target: [0, 0.36, 0] },
@@ -18,6 +20,7 @@ const EXPRESSIONS = ["Neutral", "Question", "Affirming", "Emphatic"];
 const FINGER_SPECS = [
   {
     name: "Thumb",
+    isThumb: true,
     indices: [1, 2, 3, 4],
     segments: [
       ["HandThumb1", "ThumbProximal", "Thumb1"],
@@ -27,6 +30,7 @@ const FINGER_SPECS = [
   },
   {
     name: "Index",
+    isThumb: false,
     indices: [5, 6, 7, 8],
     segments: [
       ["HandIndex1", "IndexProximal", "Index1"],
@@ -36,6 +40,7 @@ const FINGER_SPECS = [
   },
   {
     name: "Middle",
+    isThumb: false,
     indices: [9, 10, 11, 12],
     segments: [
       ["HandMiddle1", "MiddleProximal", "Middle1"],
@@ -45,6 +50,7 @@ const FINGER_SPECS = [
   },
   {
     name: "Ring",
+    isThumb: false,
     indices: [13, 14, 15, 16],
     segments: [
       ["HandRing1", "RingProximal", "Ring1"],
@@ -54,6 +60,7 @@ const FINGER_SPECS = [
   },
   {
     name: "Pinky",
+    isThumb: false,
     indices: [17, 18, 19, 20],
     segments: [
       ["HandPinky1", "LittleProximal", "PinkyProximal", "Pinky1", "Little1"],
@@ -62,6 +69,30 @@ const FINGER_SPECS = [
     ],
   },
 ];
+
+const SCRATCH = {
+  v0: new THREE.Vector3(),
+  v1: new THREE.Vector3(),
+  v2: new THREE.Vector3(),
+  palmFwd: new THREE.Vector3(),
+  palmAcross: new THREE.Vector3(),
+  palmNorm: new THREE.Vector3(),
+  thumbBaseDir: new THREE.Vector3(),
+  thumbCurlDir: new THREE.Vector3(),
+  localFwd: new THREE.Vector3(),
+  localNorm: new THREE.Vector3(),
+  swungNorm: new THREE.Vector3(),
+  projRest: new THREE.Vector3(),
+  projTarget: new THREE.Vector3(),
+  crossVec: new THREE.Vector3(),
+  parentQuat: new THREE.Quaternion(),
+  swingQuat: new THREE.Quaternion(),
+  twistQuat: new THREE.Quaternion(),
+  targetQuat: new THREE.Quaternion(),
+  curlQuat: new THREE.Quaternion(),
+  splayQuat: new THREE.Quaternion(),
+  euler: new THREE.Euler(),
+};
 
 function inferExpressionFromSign(label = "") {
   const s = label.toLowerCase().trim();
@@ -77,39 +108,193 @@ function inferExpressionFromSign(label = "") {
   return "Neutral";
 }
 
-function toWorld(pt) {
-  // Dampen Z slightly so webcam depth noise keeps arms comfortably in front of the torso
-  return new THREE.Vector3(pt[0], -pt[1], -pt[2] * 0.65);
+function isZeroTriple(arr, base) {
+  return (
+    Math.abs(arr[base]) < 1e-6 &&
+    Math.abs(arr[base + 1]) < 1e-6 &&
+    Math.abs(arr[base + 2]) < 1e-6
+  );
 }
 
-function isZeroVec(pt) {
-  return !pt || (Math.abs(pt[0]) < 1e-5 && Math.abs(pt[1]) < 1e-5 && Math.abs(pt[2]) < 1e-5);
+// Check if a 21-landmark hand block has active finger coordinates (handles wrist-centered [0,0,0] hands)
+function hasActiveHandBlock(flat, startJointIdx) {
+  for (let j = 1; j < 21; j++) {
+    if (!isZeroTriple(flat, (startJointIdx + j) * 3)) return true;
+  }
+  return false;
 }
 
-function parseFrame(flat) {
+// Fill brief MediaPipe hand tracking dropouts (up to 4 frames) and apply 3-tap temporal smoothing
+function cleanAndSmoothSequence(rawFrames) {
+  if (!rawFrames || rawFrames.length === 0) return [];
+  const n = rawFrames.length;
+  const cleaned = rawFrames.map((f) => Float32Array.from(f));
+
+  const fillHandDropouts = (startJointIdx) => {
+    const valid = cleaned.map((f) => hasActiveHandBlock(f, startJointIdx));
+    for (let i = 0; i < n; i++) {
+      if (valid[i]) continue;
+      let prev = i - 1;
+      while (prev >= 0 && !valid[prev]) prev--;
+      let next = i + 1;
+      while (next < n && !valid[next]) next++;
+
+      if (prev >= 0 && next < n && next - prev <= 5) {
+        const alpha = (i - prev) / (next - prev);
+        for (let j = 0; j < 21; j++) {
+          const base = (startJointIdx + j) * 3;
+          cleaned[i][base] = cleaned[prev][base] + (cleaned[next][base] - cleaned[prev][base]) * alpha;
+          cleaned[i][base + 1] =
+            cleaned[prev][base + 1] + (cleaned[next][base + 1] - cleaned[prev][base + 1]) * alpha;
+          cleaned[i][base + 2] =
+            cleaned[prev][base + 2] + (cleaned[next][base + 2] - cleaned[prev][base + 2]) * alpha;
+        }
+      }
+    }
+  };
+
+  fillHandDropouts(33); // Left hand
+  fillHandDropouts(54); // Right hand
+
+  if (n < 3) return cleaned;
+
+  // Light 3-tap temporal filter [0.2, 0.6, 0.2] to remove high-frequency jitter without lag
+  const smoothed = cleaned.map((f) => Float32Array.from(f));
+  for (let i = 1; i < n - 1; i++) {
+    for (let j = 0; j < 75; j++) {
+      const base = j * 3;
+      const isHandJoint = j >= 33;
+      const centerValid = isHandJoint
+        ? hasActiveHandBlock(cleaned[i], j < 54 ? 33 : 54)
+        : !isZeroTriple(cleaned[i], base);
+      if (!centerValid) continue;
+
+      const prevValid = isHandJoint
+        ? hasActiveHandBlock(cleaned[i - 1], j < 54 ? 33 : 54)
+        : !isZeroTriple(cleaned[i - 1], base);
+      const nextValid = isHandJoint
+        ? hasActiveHandBlock(cleaned[i + 1], j < 54 ? 33 : 54)
+        : !isZeroTriple(cleaned[i + 1], base);
+
+      if (prevValid && nextValid) {
+        smoothed[i][base] =
+          0.2 * cleaned[i - 1][base] + 0.6 * cleaned[i][base] + 0.2 * cleaned[i + 1][base];
+        smoothed[i][base + 1] =
+          0.2 * cleaned[i - 1][base + 1] +
+          0.6 * cleaned[i][base + 1] +
+          0.2 * cleaned[i + 1][base + 1];
+        smoothed[i][base + 2] =
+          0.2 * cleaned[i - 1][base + 2] +
+          0.6 * cleaned[i][base + 2] +
+          0.2 * cleaned[i + 1][base + 2];
+      }
+    }
+  }
+  return smoothed;
+}
+
+function interpolateRawFrames(f0, f1, alpha) {
+  if (!f0) return f1;
+  if (!f1 || alpha <= 1e-4) return f0;
+  if (alpha >= 1 - 1e-4) return f1;
+
+  const out = new Float32Array(225);
+  const lh0 = hasActiveHandBlock(f0, 33);
+  const lh1 = hasActiveHandBlock(f1, 33);
+  const rh0 = hasActiveHandBlock(f0, 54);
+  const rh1 = hasActiveHandBlock(f1, 54);
+
+  for (let j = 0; j < 75; j++) {
+    const base = j * 3;
+    let valid0, valid1;
+    if (j < 33) {
+      valid0 = !isZeroTriple(f0, base);
+      valid1 = !isZeroTriple(f1, base);
+    } else if (j < 54) {
+      valid0 = lh0;
+      valid1 = lh1;
+    } else {
+      valid0 = rh0;
+      valid1 = rh1;
+    }
+
+    if (!valid0 && !valid1) {
+      out[base] = 0;
+      out[base + 1] = 0;
+      out[base + 2] = 0;
+    } else if (!valid0) {
+      out[base] = f1[base];
+      out[base + 1] = f1[base + 1];
+      out[base + 2] = f1[base + 2];
+    } else if (!valid1) {
+      out[base] = f0[base];
+      out[base + 1] = f0[base + 1];
+      out[base + 2] = f0[base + 2];
+    } else {
+      out[base] = f0[base] + (f1[base] - f0[base]) * alpha;
+      out[base + 1] = f0[base + 1] + (f1[base + 1] - f0[base + 1]) * alpha;
+      out[base + 2] = f0[base + 2] + (f1[base + 2] - f0[base + 2]) * alpha;
+    }
+  }
+  return out;
+}
+
+function buildParsedFrame(flat) {
   if (!flat || flat.length < 225) return null;
-  const pose = [];
+
+  const pose = new Array(33);
   for (let i = 0; i < 33; i++) {
-    pose.push([flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]]);
+    const base = i * 3;
+    pose[i] = isZeroTriple(flat, base)
+      ? null
+      : new THREE.Vector3(flat[base], -flat[base + 1], -flat[base + 2] * 0.85);
   }
-  const leftHand = [];
-  for (let i = 0; i < 21; i++) {
-    const base = 99 + i * 3;
-    leftHand.push([flat[base], flat[base + 1], flat[base + 2]]);
+
+  const parseHand = (startJointIdx) => {
+    if (!hasActiveHandBlock(flat, startJointIdx)) return null;
+    const pts = new Array(21);
+    for (let i = 0; i < 21; i++) {
+      const base = (startJointIdx + i) * 3;
+      // Joint 0 is valid even at (0,0,0) when landmarks are wrist-normalized
+      pts[i] = new THREE.Vector3(flat[base], -flat[base + 1], -flat[base + 2]);
+    }
+    return pts;
+  };
+
+  return {
+    pose,
+    leftHand: parseHand(33),
+    rightHand: parseHand(54),
+  };
+}
+
+function precompute60FpsFrames(rawFrames, targetCount = 60) {
+  if (!rawFrames || rawFrames.length === 0) return [];
+  const cleaned = cleanAndSmoothSequence(rawFrames);
+  const srcLen = cleaned.length;
+  const count = srcLen === 1 ? 1 : Math.max(targetCount, srcLen);
+  const parsed = new Array(count);
+
+  for (let k = 0; k < count; k++) {
+    if (srcLen === 1) {
+      parsed[k] = buildParsedFrame(cleaned[0]);
+    } else {
+      const pos = (k / (count - 1)) * (srcLen - 1);
+      const i0 = Math.floor(pos);
+      const i1 = Math.min(i0 + 1, srcLen - 1);
+      const alpha = pos - i0;
+      parsed[k] = buildParsedFrame(interpolateRawFrames(cleaned[i0], cleaned[i1], alpha));
+    }
   }
-  const rightHand = [];
-  for (let i = 0; i < 21; i++) {
-    const base = 162 + i * 3;
-    rightHand.push([flat[base], flat[base + 1], flat[base + 2]]);
-  }
-  return { pose, leftHand, rightHand };
+  return parsed;
 }
 
 function normalizeBoneName(name) {
   return name
     .toLowerCase()
     .replace(/^mixamorig:?/i, "")
-    .replace(/[^a-z0-9]/g, "");
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/0([1-9])/g, "$1");
 }
 
 function findBoneByAliases(boneList, aliases) {
@@ -126,7 +311,6 @@ function findBoneByAliases(boneList, aliases) {
   return null;
 }
 
-// Measure each bone's true rest-pose local limb vector from its child bone offset
 function calibrateBoneAxis(bone, preferredChild = null, fallbackAxis = DEFAULT_UP) {
   if (!bone) return fallbackAxis.clone();
   const child =
@@ -139,21 +323,225 @@ function calibrateBoneAxis(bone, preferredChild = null, fallbackAxis = DEFAULT_U
   return fallbackAxis.clone();
 }
 
-// Rotate a bone so its calibrated rest-pose limb axis points from pA -> pB in world space
-function aimBoneWorld(bone, restLocalDir, pA, pB, slerpAlpha = 0.45) {
-  if (!bone || !bone.parent || !restLocalDir) return;
-  const worldDir = new THREE.Vector3().subVectors(pB, pA);
-  if (worldDir.lengthSq() < 1e-6) return;
-  worldDir.normalize();
+function worldDirToBoneLocal(bone, worldDir, outVec) {
+  bone.getWorldQuaternion(SCRATCH.parentQuat);
+  return outVec.copy(worldDir).normalize().applyQuaternion(SCRATCH.parentQuat.invert()).normalize();
+}
 
-  bone.parent.updateMatrixWorld(true);
-  const parentQuat = new THREE.Quaternion();
-  bone.parent.getWorldQuaternion(parentQuat);
+function worldDirToParentLocal(bone, worldDir, outVec) {
+  bone.parent.getWorldQuaternion(SCRATCH.parentQuat);
+  return outVec.copy(worldDir).normalize().applyQuaternion(SCRATCH.parentQuat.invert()).normalize();
+}
 
-  const localTargetDir = worldDir.applyQuaternion(parentQuat.invert()).normalize();
-  const targetQuat = new THREE.Quaternion().setFromUnitVectors(restLocalDir, localTargetDir);
-  bone.quaternion.slerp(targetQuat, slerpAlpha);
-  bone.updateMatrixWorld(true);
+function aimArmBone(bone, restLocalDir, pA, pB, slerpAlpha = 0.85) {
+  if (!bone || !bone.parent || !restLocalDir || !pA || !pB) return;
+  SCRATCH.v0.subVectors(pB, pA);
+  if (SCRATCH.v0.lengthSq() < 1e-6) return;
+
+  worldDirToParentLocal(bone, SCRATCH.v0, SCRATCH.localFwd);
+  SCRATCH.targetQuat.setFromUnitVectors(restLocalDir, SCRATCH.localFwd);
+  bone.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+  bone.updateMatrix();
+  bone.updateMatrixWorld(false);
+}
+
+// Orient hand bone using 3-axis Swing + Twist so palm normal faces the exact ISL signing direction
+function orientHandSwingTwist(handBone, handCalib, handPts, isLeft, slerpAlpha = 0.85) {
+  if (!handBone || !handBone.parent || !handCalib) return;
+
+  const wrist = handPts[0];
+  const indexMcp = handPts[5];
+  const middleMcp = handPts[9];
+  const pinkyMcp = handPts[17];
+  if (!wrist || !middleMcp) return;
+
+  SCRATCH.palmFwd.subVectors(middleMcp, wrist);
+  if (SCRATCH.palmFwd.lengthSq() < 1e-6) return;
+  SCRATCH.palmFwd.normalize();
+
+  let hasPalmNormal = false;
+  if (indexMcp && pinkyMcp) {
+    SCRATCH.palmAcross.subVectors(pinkyMcp, indexMcp);
+    if (SCRATCH.palmAcross.lengthSq() > 1e-6) {
+      SCRATCH.palmAcross.normalize();
+      if (isLeft) {
+        SCRATCH.palmNorm.crossVectors(SCRATCH.palmAcross, SCRATCH.palmFwd);
+      } else {
+        SCRATCH.palmNorm.crossVectors(SCRATCH.palmFwd, SCRATCH.palmAcross);
+      }
+      if (SCRATCH.palmNorm.lengthSq() > 1e-6) {
+        SCRATCH.palmNorm.normalize();
+        hasPalmNormal = true;
+      }
+    }
+  }
+
+  worldDirToParentLocal(handBone, SCRATCH.palmFwd, SCRATCH.localFwd);
+  SCRATCH.swingQuat.setFromUnitVectors(handCalib.restFwdLocal, SCRATCH.localFwd);
+  SCRATCH.targetQuat.copy(SCRATCH.swingQuat);
+
+  if (hasPalmNormal && handCalib.restNormLocal) {
+    worldDirToParentLocal(handBone, SCRATCH.palmNorm, SCRATCH.localNorm);
+    SCRATCH.swungNorm.copy(handCalib.restNormLocal).applyQuaternion(SCRATCH.swingQuat);
+
+    SCRATCH.projRest
+      .copy(SCRATCH.swungNorm)
+      .addScaledVector(SCRATCH.localFwd, -SCRATCH.swungNorm.dot(SCRATCH.localFwd));
+    SCRATCH.projTarget
+      .copy(SCRATCH.localNorm)
+      .addScaledVector(SCRATCH.localFwd, -SCRATCH.localNorm.dot(SCRATCH.localFwd));
+
+    if (SCRATCH.projRest.lengthSq() > 1e-5 && SCRATCH.projTarget.lengthSq() > 1e-5) {
+      SCRATCH.projRest.normalize();
+      SCRATCH.projTarget.normalize();
+      const dot = THREE.MathUtils.clamp(SCRATCH.projRest.dot(SCRATCH.projTarget), -1, 1);
+      SCRATCH.crossVec.crossVectors(SCRATCH.projRest, SCRATCH.projTarget);
+      const sign = SCRATCH.crossVec.dot(SCRATCH.localFwd) >= 0 ? 1 : -1;
+      const twistAngle = sign * Math.acos(dot);
+
+      SCRATCH.twistQuat.setFromAxisAngle(SCRATCH.localFwd, twistAngle);
+      SCRATCH.targetQuat.premultiply(SCRATCH.twistQuat);
+    }
+  }
+
+  handBone.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+  handBone.updateMatrix();
+  handBone.updateMatrixWorld(false);
+}
+
+function wrapAngleRad(a) {
+  while (a > Math.PI) a -= TWO_PI;
+  while (a <= -Math.PI) a += TWO_PI;
+  return a;
+}
+
+// Sagittal-plane angle in [0, 270°] so closed fists never flip sign past 90°
+function sagittalAngle(vec, forwardAxis, curlNormalAxis) {
+  return Math.atan2(vec.dot(curlNormalAxis), vec.dot(forwardAxis));
+}
+
+function updateFingerArticulation(fingerConfigs, handPts, isLeft, slerpAlpha = 0.85) {
+  const wrist = handPts[0];
+  const indexMcp = handPts[5];
+  const middleMcp = handPts[9];
+  const pinkyMcp = handPts[17];
+  if (!wrist || !middleMcp) return;
+
+  SCRATCH.palmFwd.subVectors(middleMcp, wrist);
+  if (SCRATCH.palmFwd.lengthSq() < 1e-6) return;
+  SCRATCH.palmFwd.normalize();
+
+  if (indexMcp && pinkyMcp) {
+    SCRATCH.palmAcross.subVectors(pinkyMcp, indexMcp).normalize();
+    if (isLeft) {
+      SCRATCH.palmNorm.crossVectors(SCRATCH.palmAcross, SCRATCH.palmFwd).normalize();
+    } else {
+      SCRATCH.palmNorm.crossVectors(SCRATCH.palmFwd, SCRATCH.palmAcross).normalize();
+    }
+  } else {
+    SCRATCH.palmNorm.set(0, 0, 1);
+    SCRATCH.palmAcross.set(isLeft ? 1 : -1, 0, 0);
+  }
+
+  // Thumb flexion plane: curls diagonally across the palm toward pinky + palmar normal
+  if (indexMcp) {
+    SCRATCH.thumbBaseDir.subVectors(indexMcp, wrist).normalize();
+  } else {
+    SCRATCH.thumbBaseDir.copy(SCRATCH.palmFwd);
+  }
+  SCRATCH.thumbCurlDir
+    .copy(SCRATCH.palmNorm)
+    .multiplyScalar(0.55)
+    .addScaledVector(SCRATCH.palmAcross, 0.83)
+    .normalize();
+
+  for (let fIdx = 0; fIdx < fingerConfigs.length; fIdx++) {
+    const f = fingerConfigs[fIdx];
+    const [b1, b2, b3] = f.bones;
+    if (!b1 && !b2 && !b3) continue;
+
+    const p0 = handPts[f.indices[0]];
+    const p1 = handPts[f.indices[1]];
+    const p2 = handPts[f.indices[2]];
+    const p3 = handPts[f.indices[3]];
+    if (!p0 || !p1 || !p2 || !p3) continue;
+
+    SCRATCH.v0.subVectors(p1, p0);
+    SCRATCH.v1.subVectors(p2, p1);
+    SCRATCH.v2.subVectors(p3, p2);
+    if (
+      SCRATCH.v0.lengthSq() < 1e-8 ||
+      SCRATCH.v1.lengthSq() < 1e-8 ||
+      SCRATCH.v2.lengthSq() < 1e-8
+    ) {
+      continue;
+    }
+    SCRATCH.v0.normalize();
+    SCRATCH.v1.normalize();
+    SCRATCH.v2.normalize();
+
+    let curl1, curl2, curl3;
+    let splay1 = 0;
+
+    if (f.isThumb) {
+      const a0 = sagittalAngle(SCRATCH.v0, SCRATCH.thumbBaseDir, SCRATCH.thumbCurlDir);
+      const a1 = sagittalAngle(SCRATCH.v1, SCRATCH.thumbBaseDir, SCRATCH.thumbCurlDir);
+      const a2 = sagittalAngle(SCRATCH.v2, SCRATCH.thumbBaseDir, SCRATCH.thumbCurlDir);
+
+      curl1 = THREE.MathUtils.clamp(a0, -0.35, 1.25);
+      curl2 = THREE.MathUtils.clamp(wrapAngleRad(a1 - a0), -0.1, 1.35);
+      curl3 = THREE.MathUtils.clamp(wrapAngleRad(a2 - a1), -0.1, 1.35);
+
+      // Thumb abduction away from index finger in the palm plane
+      const thumbOpen = -SCRATCH.v0.dot(SCRATCH.palmAcross) - 0.35;
+      splay1 = THREE.MathUtils.clamp(thumbOpen * 0.8, -0.45, 0.45);
+    } else {
+      const a0 = sagittalAngle(SCRATCH.v0, SCRATCH.palmFwd, SCRATCH.palmNorm);
+      const a1 = sagittalAngle(SCRATCH.v1, SCRATCH.palmFwd, SCRATCH.palmNorm);
+      const a2 = sagittalAngle(SCRATCH.v2, SCRATCH.palmFwd, SCRATCH.palmNorm);
+
+      curl1 = THREE.MathUtils.clamp(a0, -0.18, 1.62);
+      curl2 = THREE.MathUtils.clamp(wrapAngleRad(a1 - a0), 0.0, 1.92);
+      curl3 = THREE.MathUtils.clamp(wrapAngleRad(a2 - a1), 0.0, 1.45);
+
+      // Finger spread at MCP knuckle when fingers are extended
+      const spreadFactor = Math.max(0, 1 - curl1 / 1.1);
+      const lateralComp = SCRATCH.v0.dot(SCRATCH.palmAcross) - f.restLateralBias;
+      splay1 = THREE.MathUtils.clamp(lateralComp * 0.85 * spreadFactor, -0.26, 0.26);
+    }
+
+    const curls = [curl1, curl2, curl3];
+    const bones = [b1, b2, b3];
+    for (let idx = 0; idx < 3; idx++) {
+      const bone = bones[idx];
+      if (!bone) continue;
+      const cal = f.calib[idx];
+      SCRATCH.curlQuat.setFromAxisAngle(cal.curlAxis, curls[idx]);
+      SCRATCH.targetQuat.copy(cal.restQuat);
+
+      if (idx === 0 && Math.abs(splay1) > 1e-4 && cal.splayAxis) {
+        SCRATCH.splayQuat.setFromAxisAngle(cal.splayAxis, splay1);
+        SCRATCH.targetQuat.multiply(SCRATCH.splayQuat);
+      }
+      SCRATCH.targetQuat.multiply(SCRATCH.curlQuat);
+      bone.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+    }
+  }
+}
+
+function relaxFingers(fingerConfigs, slerpAlpha = 0.25) {
+  const naturalCurls = [0.24, 0.34, 0.22];
+  for (let fIdx = 0; fIdx < fingerConfigs.length; fIdx++) {
+    const f = fingerConfigs[fIdx];
+    for (let idx = 0; idx < 3; idx++) {
+      const bone = f.bones[idx];
+      if (!bone) continue;
+      const cal = f.calib[idx];
+      SCRATCH.curlQuat.setFromAxisAngle(cal.curlAxis, naturalCurls[idx]);
+      SCRATCH.targetQuat.copy(cal.restQuat).multiply(SCRATCH.curlQuat);
+      bone.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+    }
+  }
 }
 
 export default function SignAvatar3D({
@@ -167,15 +555,17 @@ export default function SignAvatar3D({
   const cameraRef = useRef(null);
   const fileInputRef = useRef(null);
   const loadModelFnRef = useRef(null);
+  const frameBadgeRef = useRef(null);
+  const fpsBadgeRef = useRef(null);
 
   const [expression, setExpression] = useState("Neutral");
   const [manualExpr, setManualExpr] = useState(false);
   const [activePreset, setActivePreset] = useState("front");
-  const [currentFrame, setCurrentFrame] = useState(0);
-  const [avatarStatus, setAvatarStatus] = useState("checking"); // "checking" | "loaded" | "missing"
+  const [fingerBoneCount, setFingerBoneCount] = useState(0);
+  const [avatarStatus, setAvatarStatus] = useState("checking");
 
   const stateRef = useRef({
-    frames,
+    parsedFrames: [],
     isPlaying,
     speed,
     frameFloat: 0,
@@ -183,9 +573,19 @@ export default function SignAvatar3D({
   });
 
   useEffect(() => {
-    stateRef.current.frames = frames;
+    const precomputed = precompute60FpsFrames(frames, TARGET_PLAYBACK_FPS);
+    stateRef.current.parsedFrames = precomputed;
     stateRef.current.frameFloat = 0;
-    setCurrentFrame(0);
+
+    if (frameBadgeRef.current) {
+      if (precomputed.length > 0) {
+        frameBadgeRef.current.style.display = "inline-block";
+        frameBadgeRef.current.textContent = `Frame 1/${precomputed.length}`;
+      } else {
+        frameBadgeRef.current.style.display = "none";
+      }
+    }
+
     if (!manualExpr) {
       const inferred = inferExpressionFromSign(signLabel);
       setExpression(inferred);
@@ -219,11 +619,9 @@ export default function SignAvatar3D({
     camera.position.set(...CAMERA_PRESETS.front.pos);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     container.innerHTML = "";
@@ -237,15 +635,14 @@ export default function SignAvatar3D({
     controls.update();
     controlsRef.current = controls;
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.3);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xdbeafe, 1.35);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.5);
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.45);
     keyLight.position.set(1.5, 2.4, 2.5);
-    keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.7);
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.75);
     fillLight.position.set(-2.0, 1.5, 1.8);
     scene.add(fillLight);
 
@@ -264,10 +661,7 @@ export default function SignAvatar3D({
 
       root.traverse((obj) => {
         if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
           obj.frustumCulled = false;
-
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           mats.forEach((m) => {
             if (!m) return;
@@ -285,8 +679,6 @@ export default function SignAvatar3D({
       });
 
       const head = findBoneByAliases(bones, ["Head"]);
-      const neck = findBoneByAliases(bones, ["Neck"]);
-
       const leftArm = findBoneByAliases(bones, ["LeftArm", "LeftUpperArm", "UpperArmL", "LUpperArm"]);
       const leftForeArm = findBoneByAliases(bones, ["LeftForeArm", "LeftLowerArm", "LowerArmL", "LForeArm"]);
       const leftHand = findBoneByAliases(bones, ["LeftHand", "HandL", "LHand"]);
@@ -295,8 +687,10 @@ export default function SignAvatar3D({
       const rightForeArm = findBoneByAliases(bones, ["RightForeArm", "RightLowerArm", "LowerArmR", "RForeArm"]);
       const rightHand = findBoneByAliases(bones, ["RightHand", "HandR", "RHand"]);
 
-      const buildSideFingers = (sidePrefix, shortSide) =>
-        FINGER_SPECS.map(({ name, indices, segments }) => {
+      let matchedFingerCount = 0;
+
+      const buildSideHandAndFingers = (handBone, sidePrefix, shortSide, isLeft) => {
+        const fingers = FINGER_SPECS.map(({ name, isThumb, indices, segments }) => {
           const b1 = findBoneByAliases(
             bones,
             segments[0].flatMap((s) => [`${sidePrefix}${s}`, `${s}${shortSide}`, `${shortSide}${s}`])
@@ -310,58 +704,128 @@ export default function SignAvatar3D({
             segments[2].flatMap((s) => [`${sidePrefix}${s}`, `${s}${shortSide}`, `${shortSide}${s}`])
           );
 
-          const axis1 = calibrateBoneAxis(b1, b2);
-          const axis2 = calibrateBoneAxis(b2, b3, axis1);
-          // Distal phalanx shares the intermediate phalanx's calibrated local direction
-          const axis3 = calibrateBoneAxis(b3, null, axis2);
+          [b1, b2, b3].forEach((b) => {
+            if (b) matchedFingerCount++;
+          });
+
+          const restLateralBias =
+            name === "Index" ? -0.14 : name === "Middle" ? 0.0 : name === "Ring" ? 0.12 : 0.24;
 
           return {
             name,
+            isThumb,
             indices,
             bones: [b1, b2, b3],
-            axes: [axis1, axis2, axis3],
+            calib: [],
+            restLateralBias,
           };
         });
 
-      const leftFingers = buildSideFingers("Left", "L");
-      const rightFingers = buildSideFingers("Right", "R");
+        const idx1 = fingers.find((f) => f.name === "Index")?.bones[0] || null;
+        const mid1 = fingers.find((f) => f.name === "Middle")?.bones[0] || null;
+        const pnk1 = fingers.find((f) => f.name === "Pinky")?.bones[0] || null;
 
-      const leftMiddle1 = leftFingers.find((f) => f.name === "Middle")?.bones[0] || null;
-      const rightMiddle1 = rightFingers.find((f) => f.name === "Middle")?.bones[0] || null;
+        let handCalib = null;
+        const restPalmNormWorld = new THREE.Vector3(0, -1, 0);
+        const restPalmAcrossWorld = new THREE.Vector3(isLeft ? 1 : -1, 0, 0);
 
-      const calibrated = {
-        head,
-        headRestQuat: head ? head.quaternion.clone() : null,
-        neck,
-        leftArm,
-        leftArmAxis: calibrateBoneAxis(leftArm, leftForeArm),
-        leftForeArm,
-        leftForeArmAxis: calibrateBoneAxis(leftForeArm, leftHand),
-        leftHand,
-        leftHandAxis: calibrateBoneAxis(leftHand, leftMiddle1),
-        rightArm,
-        rightArmAxis: calibrateBoneAxis(rightArm, rightForeArm),
-        rightForeArm,
-        rightForeArmAxis: calibrateBoneAxis(rightForeArm, rightHand),
-        rightHand,
-        rightHandAxis: calibrateBoneAxis(rightHand, rightMiddle1),
-        leftFingers,
-        rightFingers,
+        if (handBone && handBone.parent) {
+          const restFwdLocal = calibrateBoneAxis(handBone, mid1);
+          let restNormLocal = null;
+
+          if (idx1 && mid1 && pnk1) {
+            const pHand = new THREE.Vector3();
+            const pIdx = new THREE.Vector3();
+            const pMid = new THREE.Vector3();
+            const pPnk = new THREE.Vector3();
+            handBone.getWorldPosition(pHand);
+            idx1.getWorldPosition(pIdx);
+            mid1.getWorldPosition(pMid);
+            pnk1.getWorldPosition(pPnk);
+
+            const fwdW = pMid.sub(pHand).normalize();
+            const acrossW = pPnk.sub(pIdx).normalize();
+            restPalmAcrossWorld.copy(acrossW);
+
+            if (isLeft) {
+              restPalmNormWorld.crossVectors(acrossW, fwdW).normalize();
+            } else {
+              restPalmNormWorld.crossVectors(fwdW, acrossW).normalize();
+            }
+
+            restNormLocal = worldDirToParentLocal(handBone, restPalmNormWorld, new THREE.Vector3());
+          }
+
+          handCalib = {
+            restQuat: handBone.quaternion.clone(),
+            restFwdLocal,
+            restNormLocal,
+          };
+        }
+
+        fingers.forEach((f) => {
+          const [b1, b2, b3] = f.bones;
+          const axis1 = calibrateBoneAxis(b1, b2);
+          const axis2 = calibrateBoneAxis(b2, b3, axis1);
+          const axis3 = calibrateBoneAxis(b3, null, axis2);
+          const limbAxes = [axis1, axis2, axis3];
+
+          const targetCurlDirWorld = f.isThumb
+            ? restPalmNormWorld
+                .clone()
+                .multiplyScalar(0.55)
+                .addScaledVector(restPalmAcrossWorld, 0.83)
+                .normalize()
+            : restPalmNormWorld;
+
+          f.calib = [b1, b2, b3].map((bone, idx) => {
+            if (!bone) return null;
+            const localPalmNorm = worldDirToBoneLocal(bone, targetCurlDirWorld, new THREE.Vector3());
+            const curlAxis = new THREE.Vector3()
+              .crossVectors(limbAxes[idx], localPalmNorm)
+              .normalize();
+            if (curlAxis.lengthSq() < 1e-5) curlAxis.set(0, 0, 1);
+
+            const splayAxis = new THREE.Vector3()
+              .crossVectors(curlAxis, limbAxes[idx])
+              .normalize();
+
+            return {
+              restQuat: bone.quaternion.clone(),
+              curlAxis,
+              splayAxis,
+            };
+          });
+        });
+
+        return { handCalib, fingers };
       };
 
-      console.info("[SignAvatar3D] Calibrated MetaPerson rig:", {
-        totalBones: bones.length,
-        leftArm: leftArm?.name,
-        leftForeArm: leftForeArm?.name,
-        leftHand: leftHand?.name,
-        rightArm: rightArm?.name,
-        rightForeArm: rightForeArm?.name,
-        rightHand: rightHand?.name,
-        leftIndexBones: leftFingers[1]?.bones.map((b) => b?.name),
-        rightIndexBones: rightFingers[1]?.bones.map((b) => b?.name),
-      });
+      const leftHandRig = buildSideHandAndFingers(leftHand, "Left", "L", true);
+      const rightHandRig = buildSideHandAndFingers(rightHand, "Right", "R", false);
+      setFingerBoneCount(matchedFingerCount);
 
-      return { rig: calibrated, morphMeshes: meshesWithMorphs };
+      return {
+        rig: {
+          head,
+          headRestQuat: head ? head.quaternion.clone() : null,
+          leftArm,
+          leftArmAxis: calibrateBoneAxis(leftArm, leftForeArm),
+          leftForeArm,
+          leftForeArmAxis: calibrateBoneAxis(leftForeArm, leftHand),
+          leftHand,
+          leftHandCalib: leftHandRig.handCalib,
+          leftFingers: leftHandRig.fingers,
+          rightArm,
+          rightArmAxis: calibrateBoneAxis(rightArm, rightForeArm),
+          rightForeArm,
+          rightForeArmAxis: calibrateBoneAxis(rightForeArm, rightHand),
+          rightHand,
+          rightHandCalib: rightHandRig.handCalib,
+          rightFingers: rightHandRig.fingers,
+        },
+        morphMeshes: meshesWithMorphs,
+      };
     }
 
     function mountModel(model) {
@@ -444,113 +908,128 @@ export default function SignAvatar3D({
         jawOpen: expr === "Emphatic" ? 0.28 : 0.0,
       };
 
-      morphMeshes.forEach((mesh) => {
+      for (let m = 0; m < morphMeshes.length; m++) {
+        const mesh = morphMeshes[m];
         const dict = mesh.morphTargetDictionary;
         const inf = mesh.morphTargetInfluences;
-        Object.entries(weights).forEach(([name, targetVal]) => {
+        for (const name in weights) {
           const idx = dict[name];
           if (idx !== undefined) {
-            inf[idx] = THREE.MathUtils.lerp(inf[idx], targetVal, 0.2);
+            inf[idx] = THREE.MathUtils.lerp(inf[idx], weights[name], 0.25);
           }
-        });
-      });
+        }
+      }
     }
 
     function updateRigPose(frameData) {
       if (!activeModel || !rigData) return;
+      activeModel.updateMatrixWorld(true);
       updateBlendshapes(stateRef.current.expression);
 
       if (!frameData) {
-        // Default relaxed signing-ready posture
-        const lSh = new THREE.Vector3(0.22, 0.48, 0);
-        const rSh = new THREE.Vector3(-0.22, 0.48, 0);
-        const lEl = new THREE.Vector3(0.32, 0.22, 0.08);
-        const rEl = new THREE.Vector3(-0.32, 0.22, 0.08);
-        const lWr = new THREE.Vector3(0.16, 0.38, 0.24);
-        const rWr = new THREE.Vector3(-0.16, 0.38, 0.24);
+        SCRATCH.v0.set(0.22, 0.48, 0);
+        SCRATCH.v1.set(0.32, 0.22, 0.08);
+        SCRATCH.v2.set(0.16, 0.38, 0.24);
+        aimArmBone(rigData.leftArm, rigData.leftArmAxis, SCRATCH.v0, SCRATCH.v1, 0.25);
+        aimArmBone(rigData.leftForeArm, rigData.leftForeArmAxis, SCRATCH.v1, SCRATCH.v2, 0.25);
 
-        aimBoneWorld(rigData.leftArm, rigData.leftArmAxis, lSh, lEl, 0.25);
-        aimBoneWorld(rigData.leftForeArm, rigData.leftForeArmAxis, lEl, lWr, 0.25);
-        aimBoneWorld(rigData.rightArm, rigData.rightArmAxis, rSh, rEl, 0.25);
-        aimBoneWorld(rigData.rightForeArm, rigData.rightForeArmAxis, rEl, rWr, 0.25);
+        SCRATCH.v0.set(-0.22, 0.48, 0);
+        SCRATCH.v1.set(-0.32, 0.22, 0.08);
+        SCRATCH.v2.set(-0.16, 0.38, 0.24);
+        aimArmBone(rigData.rightArm, rigData.rightArmAxis, SCRATCH.v0, SCRATCH.v1, 0.25);
+        aimArmBone(rigData.rightForeArm, rigData.rightForeArmAxis, SCRATCH.v1, SCRATCH.v2, 0.25);
+
+        if (rigData.leftHand && rigData.leftHandCalib) {
+          rigData.leftHand.quaternion.slerp(rigData.leftHandCalib.restQuat, 0.2);
+        }
+        if (rigData.rightHand && rigData.rightHandCalib) {
+          rigData.rightHand.quaternion.slerp(rigData.rightHandCalib.restQuat, 0.2);
+        }
+        relaxFingers(rigData.leftFingers, 0.2);
+        relaxFingers(rigData.rightFingers, 0.2);
         return;
       }
 
       const { pose, leftHand, rightHand } = frameData;
 
-      // Left Arm & Forearm
-      if (!isZeroVec(pose[11]) && !isZeroVec(pose[13])) {
-        const lSh = toWorld(pose[11]);
-        const lEl = toWorld(pose[13]);
-        aimBoneWorld(rigData.leftArm, rigData.leftArmAxis, lSh, lEl);
-
-        if (!isZeroVec(pose[15])) {
-          const lWr = toWorld(pose[15]);
-          aimBoneWorld(rigData.leftForeArm, rigData.leftForeArmAxis, lEl, lWr);
+      if (pose[11] && pose[13]) {
+        aimArmBone(rigData.leftArm, rigData.leftArmAxis, pose[11], pose[13]);
+        if (pose[15]) {
+          aimArmBone(rigData.leftForeArm, rigData.leftForeArmAxis, pose[13], pose[15]);
         }
       }
 
-      // Right Arm & Forearm
-      if (!isZeroVec(pose[12]) && !isZeroVec(pose[14])) {
-        const rSh = toWorld(pose[12]);
-        const rEl = toWorld(pose[14]);
-        aimBoneWorld(rigData.rightArm, rigData.rightArmAxis, rSh, rEl);
-
-        if (!isZeroVec(pose[16])) {
-          const rWr = toWorld(pose[16]);
-          aimBoneWorld(rigData.rightForeArm, rigData.rightForeArmAxis, rEl, rWr);
+      if (pose[12] && pose[14]) {
+        aimArmBone(rigData.rightArm, rigData.rightArmAxis, pose[12], pose[14]);
+        if (pose[16]) {
+          aimArmBone(rigData.rightForeArm, rigData.rightForeArmAxis, pose[14], pose[16]);
         }
       }
 
-      // Left Hand Palm & 5 Fingers
-      if (leftHand && !isZeroVec(leftHand[0]) && !isZeroVec(leftHand[9])) {
-        const pts = leftHand.map(toWorld);
-        aimBoneWorld(rigData.leftHand, rigData.leftHandAxis, pts[0], pts[9]);
-        rigData.leftFingers.forEach(({ indices, bones, axes }) => {
-          for (let i = 0; i < 3; i++) {
-            aimBoneWorld(bones[i], axes[i], pts[indices[i]], pts[indices[i + 1]]);
-          }
-        });
+      if (leftHand) {
+        orientHandSwingTwist(rigData.leftHand, rigData.leftHandCalib, leftHand, true);
+        updateFingerArticulation(rigData.leftFingers, leftHand, true);
+      } else {
+        if (rigData.leftHand && rigData.leftHandCalib) {
+          rigData.leftHand.quaternion.slerp(rigData.leftHandCalib.restQuat, 0.2);
+        }
+        relaxFingers(rigData.leftFingers, 0.2);
       }
 
-      // Right Hand Palm & 5 Fingers
-      if (rightHand && !isZeroVec(rightHand[0]) && !isZeroVec(rightHand[9])) {
-        const pts = rightHand.map(toWorld);
-        aimBoneWorld(rigData.rightHand, rigData.rightHandAxis, pts[0], pts[9]);
-        rigData.rightFingers.forEach(({ indices, bones, axes }) => {
-          for (let i = 0; i < 3; i++) {
-            aimBoneWorld(bones[i], axes[i], pts[indices[i]], pts[indices[i + 1]]);
-          }
-        });
+      if (rightHand) {
+        orientHandSwingTwist(rigData.rightHand, rigData.rightHandCalib, rightHand, false);
+        updateFingerArticulation(rigData.rightFingers, rightHand, false);
+      } else {
+        if (rigData.rightHand && rigData.rightHandCalib) {
+          rigData.rightHand.quaternion.slerp(rigData.rightHandCalib.restQuat, 0.2);
+        }
+        relaxFingers(rigData.rightFingers, 0.2);
       }
 
-      // Subtle Head Gaze Tracking relative to rest quaternion
-      if (rigData.head && rigData.headRestQuat && !isZeroVec(pose[0])) {
-        const nose = toWorld(pose[0]);
-        const yaw = THREE.MathUtils.clamp(nose.x * 0.4, -0.25, 0.25);
-        const pitch = THREE.MathUtils.clamp(-nose.y * 0.15, -0.15, 0.15);
-        const offsetQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
-        const targetHeadQuat = rigData.headRestQuat.clone().multiply(offsetQuat);
-        rigData.head.quaternion.slerp(targetHeadQuat, 0.2);
+      if (rigData.head && rigData.headRestQuat && pose[0]) {
+        const yaw = THREE.MathUtils.clamp(pose[0].x * 0.4, -0.25, 0.25);
+        const pitch = THREE.MathUtils.clamp(-pose[0].y * 0.15, -0.15, 0.15);
+        SCRATCH.euler.set(pitch, yaw, 0, "YXZ");
+        SCRATCH.swingQuat.setFromEuler(SCRATCH.euler);
+        SCRATCH.targetQuat.copy(rigData.headRestQuat).multiply(SCRATCH.swingQuat);
+        rigData.head.quaternion.slerp(SCRATCH.targetQuat, 0.3);
       }
     }
 
     let animId;
     let lastTime = performance.now();
+    let fpsCounter = 0;
+    let fpsTimer = lastTime;
 
     function animate(now) {
       animId = requestAnimationFrame(animate);
       const dt = Math.min((now - lastTime) / 1000, 0.1);
       lastTime = now;
 
+      fpsCounter++;
+      if (now - fpsTimer >= 1000) {
+        const measuredFps = Math.min(
+          TARGET_PLAYBACK_FPS,
+          Math.round((fpsCounter * 1000) / (now - fpsTimer))
+        );
+        if (fpsBadgeRef.current) {
+          fpsBadgeRef.current.textContent = `3D Sign Avatar · ${measuredFps} FPS`;
+        }
+        fpsCounter = 0;
+        fpsTimer = now;
+      }
+
       const st = stateRef.current;
-      if (st.frames && st.frames.length > 0) {
+      const seq = st.parsedFrames;
+      if (seq && seq.length > 0) {
         if (st.isPlaying) {
-          st.frameFloat = (st.frameFloat + dt * 15 * st.speed) % st.frames.length;
+          st.frameFloat = (st.frameFloat + dt * 30 * st.speed) % seq.length;
         }
         const idx = Math.floor(st.frameFloat);
-        setCurrentFrame(idx);
-        updateRigPose(parseFrame(st.frames[idx]));
+        if (frameBadgeRef.current) {
+          frameBadgeRef.current.textContent = `Frame ${idx + 1}/${seq.length}`;
+        }
+        updateRigPose(seq[idx]);
       } else {
         updateRigPose(null);
       }
@@ -600,12 +1079,23 @@ export default function SignAvatar3D({
 
       <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <div className="flex items-center gap-2 pointer-events-auto">
-          <span className="px-2.5 py-1 rounded-lg bg-white/95 border border-slate-200 text-[11px] font-semibold text-slate-800 shadow-2xs">
-            3D Sign Avatar
+          <span
+            ref={fpsBadgeRef}
+            className="px-2.5 py-1 rounded-lg bg-white/95 border border-slate-200 text-[11px] font-semibold text-slate-800 shadow-2xs"
+          >
+            3D Sign Avatar · 60 FPS
           </span>
           {signLabel && (
             <span className="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-xs font-semibold capitalize shadow-2xs">
               {signLabel}
+            </span>
+          )}
+          {avatarStatus === "loaded" && (
+            <span
+              className="px-2 py-1 rounded-lg bg-white/95 border border-slate-200 text-[10px] font-medium text-slate-600 shadow-2xs"
+              title="Calibrated finger phalanx bones"
+            >
+              {fingerBoneCount}/30 Finger Bones
             </span>
           )}
           <button
@@ -702,11 +1192,11 @@ export default function SignAvatar3D({
           ))}
         </div>
 
-        {frames?.length > 0 && (
-          <span className="bg-white/95 px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-[11px] text-slate-700 shadow-2xs">
-            Frame {currentFrame + 1}/{frames.length}
-          </span>
-        )}
+        <span
+          ref={frameBadgeRef}
+          style={{ display: "none" }}
+          className="bg-white/95 px-2.5 py-1 rounded-lg border border-slate-200 font-mono text-[11px] text-slate-700 shadow-2xs"
+        />
       </div>
     </div>
   );

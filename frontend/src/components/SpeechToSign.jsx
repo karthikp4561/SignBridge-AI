@@ -254,7 +254,7 @@ export default function SpeechToSign() {
 
               <div className="flex items-center gap-1">
                 <span className="text-[11px] font-medium text-slate-500 mr-1">Speed:</span>
-                {[0.5, 1, 1.5].map((s) => (
+                {[0.2, 0.3, 0.5, 1, 1.5].map((s) => (
                   <button
                     key={s}
                     type="button"
