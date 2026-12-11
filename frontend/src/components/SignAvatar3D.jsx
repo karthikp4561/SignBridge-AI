@@ -77,8 +77,7 @@ const SCRATCH = {
   palmFwd: new THREE.Vector3(),
   palmAcross: new THREE.Vector3(),
   palmNorm: new THREE.Vector3(),
-  thumbBaseDir: new THREE.Vector3(),
-  thumbCurlDir: new THREE.Vector3(),
+  thumbTargetDir: new THREE.Vector3(),
   localFwd: new THREE.Vector3(),
   localNorm: new THREE.Vector3(),
   swungNorm: new THREE.Vector3(),
@@ -124,7 +123,14 @@ function hasActiveHandBlock(flat, startJointIdx) {
   return false;
 }
 
-// Fill brief MediaPipe hand tracking dropouts (up to 4 frames) and apply 3-tap temporal smoothing
+function isJointValidInFrame(frame, jointIdx) {
+  if (!frame) return false;
+  if (jointIdx < 33) return !isZeroTriple(frame, jointIdx * 3);
+  if (jointIdx < 54) return hasActiveHandBlock(frame, 33);
+  return hasActiveHandBlock(frame, 54);
+}
+
+// Fill brief MediaPipe hand tracking dropouts (up to 4 frames) and apply 3-tap temporal denoising
 function cleanAndSmoothSequence(rawFrames) {
   if (!rawFrames || rawFrames.length === 0) return [];
   const n = rawFrames.length;
@@ -158,25 +164,12 @@ function cleanAndSmoothSequence(rawFrames) {
 
   if (n < 3) return cleaned;
 
-  // Light 3-tap temporal filter [0.2, 0.6, 0.2] to remove high-frequency jitter without lag
   const smoothed = cleaned.map((f) => Float32Array.from(f));
   for (let i = 1; i < n - 1; i++) {
     for (let j = 0; j < 75; j++) {
-      const base = j * 3;
-      const isHandJoint = j >= 33;
-      const centerValid = isHandJoint
-        ? hasActiveHandBlock(cleaned[i], j < 54 ? 33 : 54)
-        : !isZeroTriple(cleaned[i], base);
-      if (!centerValid) continue;
-
-      const prevValid = isHandJoint
-        ? hasActiveHandBlock(cleaned[i - 1], j < 54 ? 33 : 54)
-        : !isZeroTriple(cleaned[i - 1], base);
-      const nextValid = isHandJoint
-        ? hasActiveHandBlock(cleaned[i + 1], j < 54 ? 33 : 54)
-        : !isZeroTriple(cleaned[i + 1], base);
-
-      if (prevValid && nextValid) {
+      if (!isJointValidInFrame(cleaned[i], j)) continue;
+      if (isJointValidInFrame(cleaned[i - 1], j) && isJointValidInFrame(cleaned[i + 1], j)) {
+        const base = j * 3;
         smoothed[i][base] =
           0.2 * cleaned[i - 1][base] + 0.6 * cleaned[i][base] + 0.2 * cleaned[i + 1][base];
         smoothed[i][base + 1] =
@@ -193,47 +186,66 @@ function cleanAndSmoothSequence(rawFrames) {
   return smoothed;
 }
 
-function interpolateRawFrames(f0, f1, alpha) {
-  if (!f0) return f1;
-  if (!f1 || alpha <= 1e-4) return f0;
-  if (alpha >= 1 - 1e-4) return f1;
+// Evaluate uniform Catmull-Rom cubic spline at t in [0, 1] across 4 control scalars
+function catmullRomScalar(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
+// Upsample sequence using C1-continuous Catmull-Rom splines (with linear fallback at boundaries/dropouts)
+function sampleSplineFrame(frames, exactPos) {
+  const n = frames.length;
+  if (n === 1) return frames[0];
+
+  const i1 = Math.min(Math.floor(exactPos), n - 1);
+  const i2 = Math.min(i1 + 1, n - 1);
+  const t = exactPos - i1;
+
+  if (t <= 1e-4) return frames[i1];
+  if (t >= 1 - 1e-4) return frames[i2];
+
+  const i0 = Math.max(i1 - 1, 0);
+  const i3 = Math.min(i2 + 1, n - 1);
+
+  const f0 = frames[i0];
+  const f1 = frames[i1];
+  const f2 = frames[i2];
+  const f3 = frames[i3];
 
   const out = new Float32Array(225);
-  const lh0 = hasActiveHandBlock(f0, 33);
-  const lh1 = hasActiveHandBlock(f1, 33);
-  const rh0 = hasActiveHandBlock(f0, 54);
-  const rh1 = hasActiveHandBlock(f1, 54);
 
   for (let j = 0; j < 75; j++) {
     const base = j * 3;
-    let valid0, valid1;
-    if (j < 33) {
-      valid0 = !isZeroTriple(f0, base);
-      valid1 = !isZeroTriple(f1, base);
-    } else if (j < 54) {
-      valid0 = lh0;
-      valid1 = lh1;
-    } else {
-      valid0 = rh0;
-      valid1 = rh1;
-    }
+    const v1 = isJointValidInFrame(f1, j);
+    const v2 = isJointValidInFrame(f2, j);
 
-    if (!valid0 && !valid1) {
+    if (!v1 && !v2) {
       out[base] = 0;
       out[base + 1] = 0;
       out[base + 2] = 0;
-    } else if (!valid0) {
+    } else if (!v1) {
+      out[base] = f2[base];
+      out[base + 1] = f2[base + 1];
+      out[base + 2] = f2[base + 2];
+    } else if (!v2) {
       out[base] = f1[base];
       out[base + 1] = f1[base + 1];
       out[base + 2] = f1[base + 2];
-    } else if (!valid1) {
-      out[base] = f0[base];
-      out[base + 1] = f0[base + 1];
-      out[base + 2] = f0[base + 2];
+    } else if (isJointValidInFrame(f0, j) && isJointValidInFrame(f3, j)) {
+      out[base] = catmullRomScalar(f0[base], f1[base], f2[base], f3[base], t);
+      out[base + 1] = catmullRomScalar(f0[base + 1], f1[base + 1], f2[base + 1], f3[base + 1], t);
+      out[base + 2] = catmullRomScalar(f0[base + 2], f1[base + 2], f2[base + 2], f3[base + 2], t);
     } else {
-      out[base] = f0[base] + (f1[base] - f0[base]) * alpha;
-      out[base + 1] = f0[base + 1] + (f1[base + 1] - f0[base + 1]) * alpha;
-      out[base + 2] = f0[base + 2] + (f1[base + 2] - f0[base + 2]) * alpha;
+      out[base] = f1[base] + (f2[base] - f1[base]) * t;
+      out[base + 1] = f1[base + 1] + (f2[base + 1] - f1[base + 1]) * t;
+      out[base + 2] = f1[base + 2] + (f2[base + 2] - f1[base + 2]) * t;
     }
   }
   return out;
@@ -255,7 +267,6 @@ function buildParsedFrame(flat) {
     const pts = new Array(21);
     for (let i = 0; i < 21; i++) {
       const base = (startJointIdx + i) * 3;
-      // Joint 0 is valid even at (0,0,0) when landmarks are wrist-normalized
       pts[i] = new THREE.Vector3(flat[base], -flat[base + 1], -flat[base + 2]);
     }
     return pts;
@@ -279,11 +290,8 @@ function precompute60FpsFrames(rawFrames, targetCount = 60) {
     if (srcLen === 1) {
       parsed[k] = buildParsedFrame(cleaned[0]);
     } else {
-      const pos = (k / (count - 1)) * (srcLen - 1);
-      const i0 = Math.floor(pos);
-      const i1 = Math.min(i0 + 1, srcLen - 1);
-      const alpha = pos - i0;
-      parsed[k] = buildParsedFrame(interpolateRawFrames(cleaned[i0], cleaned[i1], alpha));
+      const exactPos = (k / (count - 1)) * (srcLen - 1);
+      parsed[k] = buildParsedFrame(sampleSplineFrame(cleaned, exactPos));
     }
   }
   return parsed;
@@ -409,18 +417,63 @@ function orientHandSwingTwist(handBone, handCalib, handPts, isLeft, slerpAlpha =
   handBone.updateMatrixWorld(false);
 }
 
+// Full 2-DOF Thumb Opposition: swings Thumb1 in the palmar/radial opposition cone + pronates toward palm
+function orientThumbBase2Dof(
+  thumbBone,
+  thumbCalib,
+  v0,
+  v1,
+  palmFwd,
+  palmAcross,
+  palmNorm,
+  slerpAlpha = 0.85
+) {
+  if (!thumbBone || !thumbBone.parent || !thumbCalib) return false;
+
+  // Blend CMC->MCP (v0) with MCP->IP (v1) to suppress basal webcam noise
+  SCRATCH.thumbTargetDir.copy(v0).multiplyScalar(0.72).addScaledVector(v1, 0.28);
+  if (SCRATCH.thumbTargetDir.lengthSq() < 1e-7) return false;
+  SCRATCH.thumbTargetDir.normalize();
+
+  // Project onto hand anatomical basis and clamp to human CMC workspace limits
+  const cFwd = THREE.MathUtils.clamp(SCRATCH.thumbTargetDir.dot(palmFwd), -0.35, 0.96);
+  const cAcross = THREE.MathUtils.clamp(SCRATCH.thumbTargetDir.dot(palmAcross), -0.92, 0.82);
+  const cNorm = THREE.MathUtils.clamp(SCRATCH.thumbTargetDir.dot(palmNorm), -0.16, 0.94);
+
+  SCRATCH.thumbTargetDir
+    .set(0, 0, 0)
+    .addScaledVector(palmFwd, cFwd)
+    .addScaledVector(palmAcross, cAcross)
+    .addScaledVector(palmNorm, cNorm);
+  if (SCRATCH.thumbTargetDir.lengthSq() < 1e-7) return false;
+  SCRATCH.thumbTargetDir.normalize();
+
+  worldDirToParentLocal(thumbBone, SCRATCH.thumbTargetDir, SCRATCH.localFwd);
+  SCRATCH.swingQuat.setFromUnitVectors(thumbCalib.restFwdLocal, SCRATCH.localFwd);
+  SCRATCH.targetQuat.copy(SCRATCH.swingQuat);
+
+  // Natural axial pronation as thumb sweeps across the palm (cAcross > 0)
+  const pronationAngle = THREE.MathUtils.clamp((cAcross + 0.25) * 0.42, -0.15, 0.55);
+  SCRATCH.twistQuat.setFromAxisAngle(SCRATCH.localFwd, pronationAngle);
+  SCRATCH.targetQuat.premultiply(SCRATCH.twistQuat);
+
+  thumbBone.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+  thumbBone.updateMatrix();
+  thumbBone.updateMatrixWorld(false);
+  return true;
+}
+
 function wrapAngleRad(a) {
   while (a > Math.PI) a -= TWO_PI;
   while (a <= -Math.PI) a += TWO_PI;
   return a;
 }
 
-// Sagittal-plane angle in [0, 270°] so closed fists never flip sign past 90°
 function sagittalAngle(vec, forwardAxis, curlNormalAxis) {
   return Math.atan2(vec.dot(curlNormalAxis), vec.dot(forwardAxis));
 }
 
-function updateFingerArticulation(fingerConfigs, handPts, isLeft, slerpAlpha = 0.85) {
+function updateFingerArticulation(fingerConfigs, thumbCalib, handPts, isLeft, slerpAlpha = 0.85) {
   const wrist = handPts[0];
   const indexMcp = handPts[5];
   const middleMcp = handPts[9];
@@ -442,18 +495,6 @@ function updateFingerArticulation(fingerConfigs, handPts, isLeft, slerpAlpha = 0
     SCRATCH.palmNorm.set(0, 0, 1);
     SCRATCH.palmAcross.set(isLeft ? 1 : -1, 0, 0);
   }
-
-  // Thumb flexion plane: curls diagonally across the palm toward pinky + palmar normal
-  if (indexMcp) {
-    SCRATCH.thumbBaseDir.subVectors(indexMcp, wrist).normalize();
-  } else {
-    SCRATCH.thumbBaseDir.copy(SCRATCH.palmFwd);
-  }
-  SCRATCH.thumbCurlDir
-    .copy(SCRATCH.palmNorm)
-    .multiplyScalar(0.55)
-    .addScaledVector(SCRATCH.palmAcross, 0.83)
-    .normalize();
 
   for (let fIdx = 0; fIdx < fingerConfigs.length; fIdx++) {
     const f = fingerConfigs[fIdx];
@@ -480,35 +521,62 @@ function updateFingerArticulation(fingerConfigs, handPts, isLeft, slerpAlpha = 0
     SCRATCH.v1.normalize();
     SCRATCH.v2.normalize();
 
-    let curl1, curl2, curl3;
-    let splay1 = 0;
-
     if (f.isThumb) {
-      const a0 = sagittalAngle(SCRATCH.v0, SCRATCH.thumbBaseDir, SCRATCH.thumbCurlDir);
-      const a1 = sagittalAngle(SCRATCH.v1, SCRATCH.thumbBaseDir, SCRATCH.thumbCurlDir);
-      const a2 = sagittalAngle(SCRATCH.v2, SCRATCH.thumbBaseDir, SCRATCH.thumbCurlDir);
+      // 1. Base CMC/MCP 2-DOF opposition
+      const used2Dof = orientThumbBase2Dof(
+        b1,
+        thumbCalib,
+        SCRATCH.v0,
+        SCRATCH.v1,
+        SCRATCH.palmFwd,
+        SCRATCH.palmAcross,
+        SCRATCH.palmNorm,
+        slerpAlpha
+      );
 
-      curl1 = THREE.MathUtils.clamp(a0, -0.35, 1.25);
-      curl2 = THREE.MathUtils.clamp(wrapAngleRad(a1 - a0), -0.1, 1.35);
-      curl3 = THREE.MathUtils.clamp(wrapAngleRad(a2 - a1), -0.1, 1.35);
+      // 2. MCP (b2) and IP (b3) hinge flexion with biomechanical coupling
+      const rawCurl2 = Math.acos(THREE.MathUtils.clamp(SCRATCH.v0.dot(SCRATCH.v1), -1, 1));
+      const rawCurl3 = Math.acos(THREE.MathUtils.clamp(SCRATCH.v1.dot(SCRATCH.v2), -1, 1));
 
-      // Thumb abduction away from index finger in the palm plane
-      const thumbOpen = -SCRATCH.v0.dot(SCRATCH.palmAcross) - 0.35;
-      splay1 = THREE.MathUtils.clamp(thumbOpen * 0.8, -0.45, 0.45);
-    } else {
-      const a0 = sagittalAngle(SCRATCH.v0, SCRATCH.palmFwd, SCRATCH.palmNorm);
-      const a1 = sagittalAngle(SCRATCH.v1, SCRATCH.palmFwd, SCRATCH.palmNorm);
-      const a2 = sagittalAngle(SCRATCH.v2, SCRATCH.palmFwd, SCRATCH.palmNorm);
+      const curl2 = THREE.MathUtils.clamp(rawCurl2, 0.0, 1.35);
+      const curl3 = THREE.MathUtils.clamp(0.5 * rawCurl3 + 0.5 * (0.75 * curl2), 0.0, 1.4);
 
-      curl1 = THREE.MathUtils.clamp(a0, -0.18, 1.62);
-      curl2 = THREE.MathUtils.clamp(wrapAngleRad(a1 - a0), 0.0, 1.92);
-      curl3 = THREE.MathUtils.clamp(wrapAngleRad(a2 - a1), 0.0, 1.45);
-
-      // Finger spread at MCP knuckle when fingers are extended
-      const spreadFactor = Math.max(0, 1 - curl1 / 1.1);
-      const lateralComp = SCRATCH.v0.dot(SCRATCH.palmAcross) - f.restLateralBias;
-      splay1 = THREE.MathUtils.clamp(lateralComp * 0.85 * spreadFactor, -0.26, 0.26);
+      if (!used2Dof && b1) {
+        const cal0 = f.calib[0];
+        SCRATCH.curlQuat.setFromAxisAngle(cal0.curlAxis, curl2 * 0.65);
+        SCRATCH.targetQuat.copy(cal0.restQuat).multiply(SCRATCH.curlQuat);
+        b1.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+      }
+      if (b2) {
+        const cal1 = f.calib[1];
+        SCRATCH.curlQuat.setFromAxisAngle(cal1.curlAxis, curl2);
+        SCRATCH.targetQuat.copy(cal1.restQuat).multiply(SCRATCH.curlQuat);
+        b2.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+      }
+      if (b3) {
+        const cal2 = f.calib[2];
+        SCRATCH.curlQuat.setFromAxisAngle(cal2.curlAxis, curl3);
+        SCRATCH.targetQuat.copy(cal2.restQuat).multiply(SCRATCH.curlQuat);
+        b3.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+      }
+      continue;
     }
+
+    // Fingers (Index, Middle, Ring, Pinky): MCP, PIP, and tendon-coupled DIP
+    const a0 = sagittalAngle(SCRATCH.v0, SCRATCH.palmFwd, SCRATCH.palmNorm);
+    const a1 = sagittalAngle(SCRATCH.v1, SCRATCH.palmFwd, SCRATCH.palmNorm);
+    const a2 = sagittalAngle(SCRATCH.v2, SCRATCH.palmFwd, SCRATCH.palmNorm);
+
+    const curl1 = THREE.MathUtils.clamp(a0, -0.18, 1.62);
+    const curl2 = THREE.MathUtils.clamp(wrapAngleRad(a1 - a0), 0.0, 1.92);
+    const rawCurl3 = THREE.MathUtils.clamp(wrapAngleRad(a2 - a1), 0.0, 1.45);
+    // Biomechanical DIP-PIP tendon coupling (~0.67x PIP flexion blended with landmark angle)
+    const curl3 = THREE.MathUtils.clamp(0.45 * rawCurl3 + 0.55 * (0.67 * curl2), 0.0, 1.45);
+
+    // Calibrated lateral splay at MCP knuckle relative to skeleton's bind-pose finger spacing
+    const spreadFactor = Math.max(0, 1 - curl1 / 1.05);
+    const lateralDelta = SCRATCH.v0.dot(SCRATCH.palmAcross) - f.restLateralBias;
+    const splay1 = THREE.MathUtils.clamp(lateralDelta * 0.85 * spreadFactor, -0.24, 0.24);
 
     const curls = [curl1, curl2, curl3];
     const bones = [b1, b2, b3];
@@ -530,16 +598,20 @@ function updateFingerArticulation(fingerConfigs, handPts, isLeft, slerpAlpha = 0
 }
 
 function relaxFingers(fingerConfigs, slerpAlpha = 0.25) {
-  const naturalCurls = [0.24, 0.34, 0.22];
+  const naturalCurls = [0.22, 0.32, 0.21];
   for (let fIdx = 0; fIdx < fingerConfigs.length; fIdx++) {
     const f = fingerConfigs[fIdx];
     for (let idx = 0; idx < 3; idx++) {
       const bone = f.bones[idx];
       if (!bone) continue;
       const cal = f.calib[idx];
-      SCRATCH.curlQuat.setFromAxisAngle(cal.curlAxis, naturalCurls[idx]);
-      SCRATCH.targetQuat.copy(cal.restQuat).multiply(SCRATCH.curlQuat);
-      bone.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+      if (f.isThumb && idx === 0) {
+        bone.quaternion.slerp(cal.restQuat, slerpAlpha);
+      } else {
+        SCRATCH.curlQuat.setFromAxisAngle(cal.curlAxis, naturalCurls[idx]);
+        SCRATCH.targetQuat.copy(cal.restQuat).multiply(SCRATCH.curlQuat);
+        bone.quaternion.slerp(SCRATCH.targetQuat, slerpAlpha);
+      }
     }
   }
 }
@@ -708,8 +780,8 @@ export default function SignAvatar3D({
             if (b) matchedFingerCount++;
           });
 
-          const restLateralBias =
-            name === "Index" ? -0.14 : name === "Middle" ? 0.0 : name === "Ring" ? 0.12 : 0.24;
+          const fallbackBias =
+            name === "Index" ? -0.12 : name === "Middle" ? 0.0 : name === "Ring" ? 0.1 : 0.2;
 
           return {
             name,
@@ -717,7 +789,7 @@ export default function SignAvatar3D({
             indices,
             bones: [b1, b2, b3],
             calib: [],
-            restLateralBias,
+            restLateralBias: fallbackBias,
           };
         });
 
@@ -763,12 +835,36 @@ export default function SignAvatar3D({
           };
         }
 
+        // Measure bind-pose thumb base calibration for 2-DOF opposition
+        const thumbSpec = fingers.find((f) => f.isThumb);
+        const thb1 = thumbSpec?.bones[0] || null;
+        const thb2 = thumbSpec?.bones[1] || null;
+        const thumbCalib =
+          thb1 && thb1.parent
+            ? {
+                restQuat: thb1.quaternion.clone(),
+                restFwdLocal: calibrateBoneAxis(thb1, thb2),
+              }
+            : null;
+
         fingers.forEach((f) => {
           const [b1, b2, b3] = f.bones;
           const axis1 = calibrateBoneAxis(b1, b2);
           const axis2 = calibrateBoneAxis(b2, b3, axis1);
           const axis3 = calibrateBoneAxis(b3, null, axis2);
           const limbAxes = [axis1, axis2, axis3];
+
+          // Measure each finger's actual bind-pose lateral offset from the FBX skeleton
+          if (!f.isThumb && b1 && b2) {
+            const p1W = new THREE.Vector3();
+            const p2W = new THREE.Vector3();
+            b1.getWorldPosition(p1W);
+            b2.getWorldPosition(p2W);
+            const bindDirW = p2W.sub(p1W);
+            if (bindDirW.lengthSq() > 1e-6) {
+              f.restLateralBias = bindDirW.normalize().dot(restPalmAcrossWorld);
+            }
+          }
 
           const targetCurlDirWorld = f.isThumb
             ? restPalmNormWorld
@@ -798,7 +894,7 @@ export default function SignAvatar3D({
           });
         });
 
-        return { handCalib, fingers };
+        return { handCalib, thumbCalib, fingers };
       };
 
       const leftHandRig = buildSideHandAndFingers(leftHand, "Left", "L", true);
@@ -815,6 +911,7 @@ export default function SignAvatar3D({
           leftForeArmAxis: calibrateBoneAxis(leftForeArm, leftHand),
           leftHand,
           leftHandCalib: leftHandRig.handCalib,
+          leftThumbCalib: leftHandRig.thumbCalib,
           leftFingers: leftHandRig.fingers,
           rightArm,
           rightArmAxis: calibrateBoneAxis(rightArm, rightForeArm),
@@ -822,6 +919,7 @@ export default function SignAvatar3D({
           rightForeArmAxis: calibrateBoneAxis(rightForeArm, rightHand),
           rightHand,
           rightHandCalib: rightHandRig.handCalib,
+          rightThumbCalib: rightHandRig.thumbCalib,
           rightFingers: rightHandRig.fingers,
         },
         morphMeshes: meshesWithMorphs,
@@ -968,7 +1066,7 @@ export default function SignAvatar3D({
 
       if (leftHand) {
         orientHandSwingTwist(rigData.leftHand, rigData.leftHandCalib, leftHand, true);
-        updateFingerArticulation(rigData.leftFingers, leftHand, true);
+        updateFingerArticulation(rigData.leftFingers, rigData.leftThumbCalib, leftHand, true);
       } else {
         if (rigData.leftHand && rigData.leftHandCalib) {
           rigData.leftHand.quaternion.slerp(rigData.leftHandCalib.restQuat, 0.2);
@@ -978,7 +1076,7 @@ export default function SignAvatar3D({
 
       if (rightHand) {
         orientHandSwingTwist(rigData.rightHand, rigData.rightHandCalib, rightHand, false);
-        updateFingerArticulation(rigData.rightFingers, rightHand, false);
+        updateFingerArticulation(rigData.rightFingers, rigData.rightThumbCalib, rightHand, false);
       } else {
         if (rigData.rightHand && rigData.rightHandCalib) {
           rigData.rightHand.quaternion.slerp(rigData.rightHandCalib.restQuat, 0.2);

@@ -4,20 +4,51 @@ import {
   CameraOff,
   CircleDot,
   Loader2,
+  PauseCircle,
+  Radio,
   Sparkles,
   Trash2,
+  Undo2,
   Volume2,
   X,
 } from "lucide-react";
 import { glossesToSentence, predictSignFrames, speakRegionalText } from "../api";
 
+const LANGUAGES = [
+  { name: "English", code: "en-IN", native: "English" },
+  { name: "Hindi", code: "hi-IN", native: "हिन्दी" },
+  { name: "Malayalam", code: "ml-IN", native: "മലയാളം" },
+  { name: "Tamil", code: "ta-IN", native: "தமிழ்" },
+];
+
+const WINDOW_SIZE = 30;
+const SAMPLE_INTERVAL_MS = 65; // ~15.4 FPS -> 30 frames = ~1.95s window
+const INFERENCE_GAP_MS = 280;
+
 export default function LiveTranslator() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
+  // Continuous live-mode refs (avoid stale closures in async loop)
+  const liveActiveRef = useRef(false);
+  const samplerTimerRef = useRef(null);
+  const ringBufferRef = useRef([]);
+  const streakSignRef = useRef("");
+  const streakCountRef = useRef(0);
+  const lastCommittedSignRef = useRef("");
+  const idleStreakRef = useRef(0);
+  const hasUnprocessedGlossRef = useRef(false);
+
   const [cameraOn, setCameraOn] = useState(false);
   const [cameras, setCameras] = useState([]);
   const [selectedCamera, setSelectedCamera] = useState("");
+
+  // Single-capture & live-continuous states
+  const [liveMode, setLiveMode] = useState(false);
+  const [bufferCount, setBufferCount] = useState(0);
+  const [liveHud, setLiveHud] = useState({ sign: "", confidence: 0, status: "idle" });
+  const [minConfidence, setMinConfidence] = useState(75);
+  const [autoSpeak, setAutoSpeak] = useState(true);
 
   const [recording, setRecording] = useState(false);
   const [countdown, setCountdown] = useState(null);
@@ -27,17 +58,32 @@ export default function LiveTranslator() {
   const [lastResult, setLastResult] = useState(null);
   const [glosses, setGlosses] = useState([]);
   const [sentence, setSentence] = useState("");
-  const LANGUAGES = [
-  { name: "English", code: "en-IN", native: "English" },
-  { name: "Hindi", code: "hi-IN", native: "हिन्दी" },
-  { name: "Malayalam", code: "ml-IN", native: "മലയാളം" },
-  { name: "Tamil", code: "ta-IN", native: "தமிழ்" },
-];
-const [language, setLanguage] = useState("English");
+  const [language, setLanguage] = useState("English");
   const [generatingSentence, setGeneratingSentence] = useState(false);
   const [error, setError] = useState("");
 
-  // List connected webcams
+  // Keep refs synced with latest React state for the continuous loop
+  const glossesRef = useRef(glosses);
+  const languageRef = useRef(language);
+  const minConfidenceRef = useRef(minConfidence);
+  const autoSpeakRef = useRef(autoSpeak);
+
+  useEffect(() => {
+    glossesRef.current = glosses;
+  }, [glosses]);
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
+  useEffect(() => {
+    minConfidenceRef.current = minConfidence;
+  }, [minConfidence]);
+
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
+
   async function loadCameras() {
     try {
       const devices = await navigator.mediaDevices.enumerateDevices();
@@ -56,12 +102,14 @@ const [language, setLanguage] = useState("English");
     navigator.mediaDevices?.addEventListener?.("devicechange", loadCameras);
     return () => {
       navigator.mediaDevices?.removeEventListener?.("devicechange", loadCameras);
+      stopLiveMode();
       stopCamera();
     };
   }, []);
 
   async function startCamera(deviceId = selectedCamera) {
     setError("");
+    stopLiveMode();
     stopCamera();
     try {
       const videoConstraints =
@@ -78,8 +126,6 @@ const [language, setLanguage] = useState("English");
         videoRef.current.srcObject = stream;
       }
       setCameraOn(true);
-
-      // Refresh device list so full webcam names appear after permission is granted
       await loadCameras();
     } catch {
       setError("Camera access denied or selected webcam is unavailable.");
@@ -87,6 +133,7 @@ const [language, setLanguage] = useState("English");
   }
 
   function stopCamera() {
+    stopLiveMode();
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -94,95 +141,256 @@ const [language, setLanguage] = useState("English");
     setCameraOn(false);
   }
 
-  async function handleCaptureSign() {
-  if (!cameraOn || !videoRef.current) return;
-  setError("");
-  setCapturedCount(0);
-
-  // 3-2-1 countdown so you can get your hands off the mouse and into position
-  for (let c = 3; c >= 1; c--) {
-    setCountdown(c);
-    await new Promise((r) => setTimeout(r, 700));
-  }
-  setCountdown(null);
-  setRecording(true);
-
-  const offscreen = document.createElement("canvas");
-  offscreen.width = 640;
-  offscreen.height = 480;
-  const ctx = offscreen.getContext("2d");
-  const frames = [];
-
-  for (let i = 0; i < 30; i++) {
-    ctx.drawImage(videoRef.current, 0, 0, 640, 480);
-    frames.push(offscreen.toDataURL("image/jpeg", 0.85));
-    setCapturedCount(i + 1);
-    await new Promise((r) => setTimeout(r, 60));
-  }
-
-  setRecording(false);
-  setPredicting(true);
-
-  try {
-    const res = await predictSignFrames(frames);
-    setLastResult(res);
-    if (res.prediction && res.prediction !== "unknown") {
-      setGlosses((prev) => [...prev, res.prediction]);
+  function stopLiveMode() {
+    liveActiveRef.current = false;
+    if (samplerTimerRef.current) {
+      clearInterval(samplerTimerRef.current);
+      samplerTimerRef.current = null;
     }
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setPredicting(false);
+    ringBufferRef.current = [];
+    streakSignRef.current = "";
+    streakCountRef.current = 0;
+    lastCommittedSignRef.current = "";
+    idleStreakRef.current = 0;
+    setLiveMode(false);
+    setBufferCount(0);
+    setLiveHud({ sign: "", confidence: 0, status: "idle" });
   }
-}
-  function speakInBrowser(text, langName) {
-  if (!text || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const langObj = LANGUAGES.find((l) => l.name === langName) || LANGUAGES[0];
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = langObj.code;
-  utterance.rate = 0.95;
-  window.speechSynthesis.speak(utterance);
- }
+
+  async function translateGlossList(targetGlosses, shouldSpeak) {
+    if (!targetGlosses || targetGlosses.length === 0) return;
+    const targetLang = languageRef.current;
+    setGeneratingSentence(true);
+    try {
+      const res = await glossesToSentence(targetGlosses, false, targetLang);
+      const translated = res.sentence || "";
+      setSentence(translated);
+      if (shouldSpeak && translated) {
+        await speakRegionalText(translated, targetLang);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGeneratingSentence(false);
+    }
+  }
+
+  async function startLiveMode() {
+    if (!cameraOn || !videoRef.current || liveActiveRef.current) return;
+    setError("");
+    stopLiveMode();
+
+    liveActiveRef.current = true;
+    setLiveMode(true);
+    setLiveHud({ sign: "", confidence: 0, status: "buffering" });
+
+    // Lightweight offscreen canvas for continuous 15 FPS sampling
+    const offscreen = document.createElement("canvas");
+    offscreen.width = 320;
+    offscreen.height = 240;
+    const ctx = offscreen.getContext("2d");
+
+    samplerTimerRef.current = setInterval(() => {
+      if (!liveActiveRef.current || !videoRef.current) return;
+      if (videoRef.current.readyState < 2) return;
+
+      ctx.drawImage(videoRef.current, 0, 0, 320, 240);
+      const frameUrl = offscreen.toDataURL("image/jpeg", 0.72);
+      const buf = ringBufferRef.current;
+      buf.push(frameUrl);
+      if (buf.length > WINDOW_SIZE) {
+        buf.shift();
+      }
+      setBufferCount(buf.length);
+    }, SAMPLE_INTERVAL_MS);
+
+    // Non-overlapping sliding-window inference loop
+    while (liveActiveRef.current) {
+      if (ringBufferRef.current.length < WINDOW_SIZE) {
+        await new Promise((r) => setTimeout(r, 150));
+        continue;
+      }
+
+      const snapshot = [...ringBufferRef.current];
+      try {
+        const res = await predictSignFrames(snapshot);
+        if (!liveActiveRef.current) break;
+
+        setLastResult(res);
+        const topMatch = res?.top_predictions?.[0];
+        const predSign =
+          res?.prediction && res.prediction !== "unknown"
+            ? res.prediction
+            : topMatch?.sign || "unknown";
+        const predConf = Number(topMatch?.confidence ?? 0);
+        const threshold = minConfidenceRef.current;
+
+        if (predSign !== "unknown" && predConf >= threshold) {
+          idleStreakRef.current = 0;
+
+          if (streakSignRef.current === predSign) {
+            streakCountRef.current += 1;
+          } else {
+            streakSignRef.current = predSign;
+            streakCountRef.current = 1;
+          }
+
+          // Commit sign once confirmed across 2 consecutive sliding windows
+          if (streakCountRef.current >= 2 && lastCommittedSignRef.current !== predSign) {
+            lastCommittedSignRef.current = predSign;
+            hasUnprocessedGlossRef.current = true;
+            setGlosses((prev) => [...prev, predSign]);
+            setLiveHud({ sign: predSign, confidence: predConf, status: "committed" });
+          } else {
+            setLiveHud({
+              sign: predSign,
+              confidence: predConf,
+              status: lastCommittedSignRef.current === predSign ? "locked" : "verifying",
+            });
+          }
+        } else {
+          // Signer lowered hands or transitioned between signs
+          streakSignRef.current = "";
+          streakCountRef.current = 0;
+          idleStreakRef.current += 1;
+
+          setLiveHud({
+            sign: predSign !== "unknown" ? predSign : "",
+            confidence: predConf,
+            status: "listening",
+          });
+
+          // Unlock duplicate guard after 2 idle windows so repeated words can be signed
+          if (idleStreakRef.current >= 2) {
+            lastCommittedSignRef.current = "";
+
+            // Auto-translate sentence on natural pause if new glosses were captured
+            if (hasUnprocessedGlossRef.current && glossesRef.current.length > 0) {
+              hasUnprocessedGlossRef.current = false;
+              await translateGlossList(glossesRef.current, autoSpeakRef.current);
+            }
+          }
+        }
+      } catch (err) {
+        if (liveActiveRef.current) {
+          setError(err.message);
+        }
+      }
+
+      await new Promise((r) => setTimeout(r, INFERENCE_GAP_MS));
+    }
+  }
+
+  // Single 3-second sign capture (manual mode)
+  async function handleCaptureSign() {
+    if (!cameraOn || !videoRef.current) return;
+    stopLiveMode();
+    setError("");
+    setCapturedCount(0);
+
+    for (let c = 3; c >= 1; c--) {
+      setCountdown(c);
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    setCountdown(null);
+    setRecording(true);
+
+    const offscreen = document.createElement("canvas");
+    offscreen.width = 480;
+    offscreen.height = 360;
+    const ctx = offscreen.getContext("2d");
+    const frames = [];
+
+    for (let i = 0; i < WINDOW_SIZE; i++) {
+      ctx.drawImage(videoRef.current, 0, 0, 480, 360);
+      frames.push(offscreen.toDataURL("image/jpeg", 0.8));
+      setCapturedCount(i + 1);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+
+    setRecording(false);
+    setPredicting(true);
+
+    try {
+      const res = await predictSignFrames(frames);
+      setLastResult(res);
+      if (res.prediction && res.prediction !== "unknown") {
+        setGlosses((prev) => [...prev, res.prediction]);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPredicting(false);
+    }
+  }
 
   async function handleBuildSentence(speak = false) {
-  if (!glosses.length) return;
-  setError("");
-  setGeneratingSentence(true);
-  try {
-    const res = await glossesToSentence(glosses, false, language);
-    const translated = res.sentence || "";
-    setSentence(translated);
-    if (speak && translated) {
-      await speakRegionalText(translated, language);
-    }
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setGeneratingSentence(false);
+    if (!glosses.length) return;
+    setError("");
+    hasUnprocessedGlossRef.current = false;
+    await translateGlossList(glosses, speak);
   }
-}
 
   function removeGloss(idx) {
     setGlosses((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  function undoLastGloss() {
+    setGlosses((prev) => prev.slice(0, -1));
+    lastCommittedSignRef.current = "";
   }
 
   function clearAll() {
     setGlosses([]);
     setSentence("");
     setLastResult(null);
+    lastCommittedSignRef.current = "";
+    hasUnprocessedGlossRef.current = false;
   }
 
   return (
     <div className="flex flex-col gap-6">
       {/* Header */}
-      <div className="pb-4 border-b border-slate-100">
-        <h2 className="text-lg font-semibold text-slate-900">
-          Live ISL Translator — Sign to Text & Speech
-        </h2>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Perform signs on camera to build a gloss sequence, then convert it into a natural English sentence and speak it aloud.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            Live ISL Translator — Continuous Sign to Text & Speech
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Use <strong>Start Live Continuous</strong> for hands-free sentence signing, or capture individual signs step-by-step.
+          </p>
+        </div>
+
+        {/* Continuous Mode Sensitivity & Auto-Speak Controls */}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl">
+            <span className="text-slate-500 font-medium">Confidence:</span>
+            {[65, 75, 85].map((pct) => (
+              <button
+                key={pct}
+                type="button"
+                onClick={() => setMinConfidence(pct)}
+                className={`px-2 py-0.5 rounded-lg font-semibold transition cursor-pointer ${
+                  minConfidence === pct
+                    ? "bg-teal-600 text-white"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {pct}%
+              </button>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoSpeak}
+              onChange={(e) => setAutoSpeak(e.target.checked)}
+              className="accent-teal-600 rounded"
+            />
+            <span className="font-medium text-slate-700">Auto-Speak on Pause</span>
+          </label>
+        </div>
       </div>
 
       {error && (
@@ -196,10 +404,16 @@ const [language, setLanguage] = useState("English");
         <div className="lg:col-span-7 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-800">Webcam Input</h3>
+            {liveMode && (
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-700">
+                <Radio className="w-3.5 h-3.5 animate-pulse text-red-500" />
+                Live Sliding Window ({bufferCount}/{WINDOW_SIZE} frames)
+              </span>
+            )}
             {recording && (
               <span className="flex items-center gap-1.5 text-xs font-semibold text-red-600">
                 <CircleDot className="w-3.5 h-3.5 animate-pulse" />
-                Capturing {capturedCount}/30 frames
+                Capturing {capturedCount}/{WINDOW_SIZE} frames
               </span>
             )}
           </div>
@@ -220,13 +434,31 @@ const [language, setLanguage] = useState("English");
               </div>
             )}
 
+            {/* Live Continuous HUD Overlay */}
+            {cameraOn && liveMode && (
+              <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
+                <span className="px-3 py-1 rounded-xl bg-slate-950/80 backdrop-blur-xs border border-white/15 text-xs font-semibold text-white flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                  {liveHud.status === "buffering"
+                    ? `Warming up buffer (${bufferCount}/${WINDOW_SIZE})...`
+                    : liveHud.status === "committed"
+                      ? `Added: ${liveHud.sign.toUpperCase()} (${liveHud.confidence}%)`
+                      : liveHud.status === "verifying"
+                        ? `Confirming: ${liveHud.sign} (${liveHud.confidence}%)...`
+                        : liveHud.status === "locked"
+                          ? `Holding: ${liveHud.sign} (lower hands for next sign)`
+                          : "Listening for sign..."}
+                </span>
+              </div>
+            )}
+
             {countdown !== null && (
-                <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
-                    <span className="text-7xl font-bold text-white drop-shadow-md">
-                        {countdown}
-                        </span>
-                        </div>
-                    )}
+              <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
+                <span className="text-7xl font-bold text-white drop-shadow-md">
+                  {countdown}
+                </span>
+              </div>
+            )}
 
             {predicting && (
               <div className="absolute inset-0 bg-slate-900/60 flex flex-col items-center justify-center gap-2 text-white">
@@ -247,18 +479,38 @@ const [language, setLanguage] = useState("English");
                 Start Camera
               </button>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {!liveMode ? (
+                  <button
+                    onClick={startLiveMode}
+                    disabled={recording || predicting || countdown !== null}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
+                  >
+                    <Radio className="w-4 h-4" />
+                    Start Live Continuous
+                  </button>
+                ) : (
+                  <button
+                    onClick={stopLiveMode}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition cursor-pointer"
+                  >
+                    <PauseCircle className="w-4 h-4" />
+                    Pause Live Mode
+                  </button>
+                )}
+
                 <button
                   onClick={handleCaptureSign}
-                  disabled={recording || predicting || countdown !== null}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-medium hover:bg-teal-700 disabled:opacity-50 transition cursor-pointer"
+                  disabled={liveMode || recording || predicting || countdown !== null}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
                 >
-                  <CircleDot className="w-4 h-4" />
-                  {recording ? "Capturing..." : "Capture Sign"}
+                  <CircleDot className="w-3.5 h-3.5 text-teal-600" />
+                  {recording ? "Capturing..." : "Single Sign (3s)"}
                 </button>
+
                 <button
                   onClick={stopCamera}
-                  className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-medium hover:bg-slate-50 transition cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs font-medium hover:bg-slate-50 transition cursor-pointer"
                 >
                   Stop Camera
                 </button>
@@ -273,7 +525,7 @@ const [language, setLanguage] = useState("English");
                   setSelectedCamera(newId);
                   if (cameraOn) startCamera(newId);
                 }}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 max-w-[220px] truncate focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 max-w-[200px] truncate focus:outline-none focus:ring-2 focus:ring-teal-500/30"
               >
                 {cameras.map((cam, idx) => (
                   <option key={cam.deviceId} value={cam.deviceId}>
@@ -288,13 +540,16 @@ const [language, setLanguage] = useState("English");
           {lastResult?.top_predictions?.length > 0 && (
             <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-slate-200/80 flex flex-col gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Top Matches (Click to add)
+                Top Matches (Click to append)
               </span>
               <div className="grid grid-cols-3 gap-2">
                 {lastResult.top_predictions.map((p) => (
                   <button
                     key={p.sign}
-                    onClick={() => setGlosses((prev) => [...prev, p.sign])}
+                    onClick={() => {
+                      hasUnprocessedGlossRef.current = true;
+                      setGlosses((prev) => [...prev, p.sign]);
+                    }}
                     className="p-2.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 text-left transition cursor-pointer"
                   >
                     <p className="text-xs font-semibold text-slate-900 capitalize">
@@ -315,22 +570,31 @@ const [language, setLanguage] = useState("English");
           <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-slate-200/80 flex flex-col gap-3 min-h-[160px]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Captured Gloss Buffer
+                Captured Gloss Sequence ({glosses.length})
               </span>
               {glosses.length > 0 && (
-                <button
-                  onClick={clearAll}
-                  className="flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 transition cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Clear
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={undoLastGloss}
+                    className="flex items-center gap-1 text-xs text-slate-600 hover:text-teal-700 transition cursor-pointer"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" />
+                    Undo
+                  </button>
+                  <button
+                    onClick={clearAll}
+                    className="flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Clear
+                  </button>
+                </div>
               )}
             </div>
 
             {glosses.length === 0 ? (
               <p className="text-xs text-slate-400 my-auto text-center py-6">
-                Captured signs will appear here in sequence.
+                Start live mode or capture signs to build a sentence sequence.
               </p>
             ) : (
               <div className="flex flex-wrap gap-2">
@@ -339,10 +603,12 @@ const [language, setLanguage] = useState("English");
                     key={`${g}-${idx}`}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs font-semibold capitalize"
                   >
+                    <span className="text-[10px] text-teal-500 font-mono">{idx + 1}.</span>
                     {g}
                     <button
                       onClick={() => removeGloss(idx)}
                       className="hover:text-red-600 cursor-pointer"
+                      title="Remove gloss"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -351,28 +617,28 @@ const [language, setLanguage] = useState("English");
               </div>
             )}
           </div>
-          
+
           {/* Regional Language Selector */}
-<div className="flex flex-col gap-1.5">
-  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-    Output Language
-  </span>
-  <div className="grid grid-cols-4 gap-1.5">
-    {LANGUAGES.map((lang) => (
-      <button
-        key={lang.name}
-        onClick={() => setLanguage(lang.name)}
-        className={`py-1.5 px-2 rounded-xl text-xs font-medium transition cursor-pointer ${
-          language === lang.name
-            ? "bg-teal-600 text-white shadow-2xs"
-            : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
-        }`}
-      >
-        {lang.native}
-      </button>
-    ))}
-  </div>
-</div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Output Language
+            </span>
+            <div className="grid grid-cols-4 gap-1.5">
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang.name}
+                  onClick={() => setLanguage(lang.name)}
+                  className={`py-1.5 px-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+                    language === lang.name
+                      ? "bg-teal-600 text-white shadow-2xs"
+                      : "bg-white border border-slate-200 text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {lang.native}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Action Buttons */}
           <div className="flex flex-wrap gap-2">
@@ -407,12 +673,13 @@ const [language, setLanguage] = useState("English");
             <p className="text-base font-medium text-slate-900 mt-2">
               {sentence || (
                 <span className="text-slate-400 text-sm font-normal">
-                  Capture one or more signs and click Translate to {language}.
+                  Sign two or more words in Live Continuous mode and pause—or click Translate to{" "}
+                  {language}.
                 </span>
               )}
             </p>
           </div>
-          </div>
+        </div>
       </div>
     </div>
   );
