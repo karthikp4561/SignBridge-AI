@@ -4,13 +4,16 @@ import {
   CalendarClock,
   CheckCircle2,
   Loader2,
+  Play,
   RefreshCw,
   TrendingUp,
 } from "lucide-react";
-import { fetchUserProgress } from "../api";
+import { fetchSigns, fetchUserProgress } from "../api";
 
-export default function ReviewProgress({ onPracticeSign }) {
+export default function ReviewProgress({ onPracticeSign, onStartReviewQueue }) {
   const [items, setItems] = useState([]);
+  const [totalCatalogSigns, setTotalCatalogSigns] = useState(55);
+  const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -18,8 +21,15 @@ export default function ReviewProgress({ onPracticeSign }) {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchUserProgress(1);
-      setItems(Array.isArray(data) ? data : []);
+      const [progressData, signsData] = await Promise.all([
+        fetchUserProgress(1),
+        fetchSigns().catch(() => null),
+      ]);
+      setItems(Array.isArray(progressData) ? progressData : []);
+      const signList = signsData?.signs || signsData || [];
+      if (Array.isArray(signList) && signList.length > 0) {
+        setTotalCatalogSigns(signList.length);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -37,14 +47,22 @@ export default function ReviewProgress({ onPracticeSign }) {
     : 0;
   const masteredCount = items.filter((i) => (i.last_score || 0) >= 80).length;
 
-  const today = new Date().toISOString().split("T")[0];
-  const dueCount = items.filter(
+  const today = new Date().toLocaleDateString("en-CA");
+  const dueItems = items.filter(
     (i) => !i.next_review_date || i.next_review_date.slice(0, 10) <= today
-  ).length;
-
-  const sortedItems = [...items].sort((a, b) =>
-    (a.next_review_date || "").localeCompare(b.next_review_date || "")
   );
+  const dueCount = dueItems.length;
+
+  const sortedItems = [...items]
+    .sort((a, b) => (a.next_review_date || "").localeCompare(b.next_review_date || ""))
+    .filter((item) => {
+      const score = Math.round(item.last_score || 0);
+      const isDue = !item.next_review_date || item.next_review_date.slice(0, 10) <= today;
+      if (filter === "due") return isDue;
+      if (filter === "weak") return score < 80;
+      if (filter === "mastered") return score >= 80;
+      return true;
+    });
 
   return (
     <div className="flex flex-col gap-6">
@@ -75,12 +93,50 @@ export default function ReviewProgress({ onPracticeSign }) {
         </div>
       )}
 
+      {/* SM-2 Due Review Queue Banner */}
+      {!loading && dueCount > 0 && (
+        <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
+              <CalendarClock className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                {dueCount} Sign{dueCount === 1 ? "" : "s"} Due for SM-2 Spaced Review Today
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Next up:{" "}
+                <span className="font-semibold capitalize text-teal-800">
+                  {dueItems
+                    .slice(0, 4)
+                    .map((d) => d.sign_name)
+                    .join(", ")}
+                  {dueCount > 4 ? ` +${dueCount - 4} more` : ""}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              const queue = dueItems.map((d) => d.sign_name);
+              if (onStartReviewQueue) onStartReviewQueue(queue);
+              else onPracticeSign?.(queue[0]);
+            }}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition cursor-pointer shrink-0 shadow-2xs"
+          >
+            <Play className="w-3.5 h-3.5 fill-current" />
+            Practice Due Queue ({dueCount})
+          </button>
+        </div>
+      )}
+
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
             label: "Signs Practiced",
-            value: `${totalPracticed} / 50`,
+            value: `${totalPracticed} / ${totalCatalogSigns}`,
             icon: CheckCircle2,
             color: "text-teal-600 bg-teal-50",
           },
@@ -118,6 +174,30 @@ export default function ReviewProgress({ onPracticeSign }) {
         ))}
       </div>
 
+      {/* Filter Pills */}
+      {!loading && items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: "all", label: `All Practiced (${items.length})` },
+            { id: "due", label: `Due Now (${dueCount})` },
+            { id: "weak", label: `Needs Practice (${items.length - masteredCount})` },
+            { id: "mastered", label: `Mastered (${masteredCount})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+                filter === tab.id
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Progress Table */}
       {loading ? (
         <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-400">
@@ -126,9 +206,13 @@ export default function ReviewProgress({ onPracticeSign }) {
         </div>
       ) : sortedItems.length === 0 ? (
         <div className="py-16 rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 flex flex-col items-center justify-center gap-2 text-center px-4">
-          <p className="text-sm font-semibold text-slate-700">No practice attempts yet</p>
+          <p className="text-sm font-semibold text-slate-700">
+            {items.length === 0 ? "No practice attempts yet" : "No signs match this filter"}
+          </p>
           <p className="text-xs text-slate-500 max-w-sm">
-            Head over to Practice & Learn, record your first sign, and your SM-2 review schedule will appear here automatically.
+            {items.length === 0
+              ? "Head over to Practice & Learn, record your first sign, and your SM-2 review schedule will appear here automatically."
+              : "Switch to another filter tab above to view your practiced signs."}
           </p>
         </div>
       ) : (
@@ -187,7 +271,7 @@ export default function ReviewProgress({ onPracticeSign }) {
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           isDue
                             ? "bg-amber-50 text-amber-700 border border-amber-200"
-                            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
                         }`}
                       >
                         {isDue ? "Due Now" : reviewDate}

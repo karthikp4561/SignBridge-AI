@@ -24,6 +24,8 @@ const TABS = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("coach");
+  const [coachSign, setCoachSign] = useState("");
+  const [reviewQueue, setReviewQueue] = useState([]);
   const [apiStatus, setApiStatus] = useState({ online: false, signs: 0 });
 
   useEffect(() => {
@@ -31,6 +33,23 @@ export default function App() {
       .then((data) => setApiStatus({ online: true, signs: data.signs_loaded }))
       .catch(() => setApiStatus({ online: false, signs: 0 }));
   }, []);
+
+  function handleLaunchPractice(signName = "") {
+    setReviewQueue([]);
+    if (typeof signName === "string" && signName.trim()) {
+      setCoachSign(signName.trim());
+    }
+    setActiveTab("coach");
+  }
+
+  function handleStartReviewQueue(queue = []) {
+    const cleaned = Array.isArray(queue) ? queue.filter(Boolean) : [];
+    setReviewQueue(cleaned);
+    if (cleaned.length > 0) {
+      setCoachSign(cleaned[0]);
+    }
+    setActiveTab("coach");
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F6] text-slate-900">
@@ -100,7 +119,6 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8">
-        {/* Clean Header (No Emojis) */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
@@ -119,13 +137,20 @@ export default function App() {
         {/* Active Module Container */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 min-h-[460px]">
           {activeTab === "coach" ? (
-            <PracticeCoach />
+            <PracticeCoach
+              initialSign={coachSign}
+              reviewQueue={reviewQueue}
+              onClearQueue={() => setReviewQueue([])}
+            />
           ) : activeTab === "translator" ? (
             <LiveTranslator />
           ) : activeTab === "speech" ? (
             <SpeechToSign />
           ) : (
-            <ReviewProgress onPracticeSign={() => setActiveTab("coach")} />
+            <ReviewProgress
+              onPracticeSign={handleLaunchPractice}
+              onStartReviewQueue={handleStartReviewQueue}
+            />
           )}
         </div>
       </main>
