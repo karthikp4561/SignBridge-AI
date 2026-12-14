@@ -7,8 +7,10 @@ from fastdtw import fastdtw
 DATA_DIR = "data/processed"
 
 # Feature slices inside the 225-feature vector per frame:
-# Pose: 33*3 = 99 (0:99) | Left Hand: 21*3 = 63 (99:162) | Right Hand: 21*3 = 63 (162:225)
-POSE_SLICE = slice(0, 99)
+# Upper Pose (landmarks 0..22: head, shoulders, elbows, wrists): 23*3 = 69 (0:69)
+# Lower Pose (landmarks 23..32: hips, knees, ankles — excluded so seated framing matches standing): 69:99
+# Left Hand: 21*3 = 63 (99:162) | Right Hand: 21*3 = 63 (162:225)
+UPPER_POSE_SLICE = slice(0, 69)
 LH_SLICE = slice(99, 162)
 RH_SLICE = slice(162, 225)
 
@@ -28,44 +30,80 @@ class LearningCoachService:
         samples = self.X_ref[self.y_ref == idx]
         return samples.mean(axis=0)
 
-    def _region_dtw(self, seq_a: np.ndarray, seq_b: np.ndarray, feat_slice: slice) -> float:
-        dist, path = fastdtw(seq_a[:, feat_slice], seq_b[:, feat_slice], dist=euclidean)
+    def _wrist_centered_hand(self, seq: np.ndarray, hand_slice: slice) -> np.ndarray:
+        """Subtract wrist (landmark 0) from each detected hand frame so finger shape is desk/height invariant."""
+        hand = seq[:, hand_slice].reshape(-1, 21, 3).copy()
+        active_mask = np.any(hand != 0.0, axis=(1, 2))
+        if np.any(active_mask):
+            wrists = hand[active_mask, 0:1, :]
+            hand[active_mask] = hand[active_mask] - wrists
+        return hand.reshape(-1, 63)
+
+    def _is_hand_active(self, seq: np.ndarray, hand_slice: slice) -> bool:
+        """Return True if this hand participates actively in the sign."""
+        hand = seq[:, hand_slice]
+        detected_ratio = np.mean(np.any(hand != 0.0, axis=1))
+        return bool(detected_ratio >= 0.20)
+
+    def _dtw_mean_dist(self, arr_a: np.ndarray, arr_b: np.ndarray) -> float:
+        dist, path = fastdtw(arr_a, arr_b, dist=euclidean)
         return dist / max(len(path), 1)
 
     def evaluate_attempt(self, learner_seq: np.ndarray, target_sign: str) -> dict:
-        """Score a learner's (30, 225) sequence against the closest reference sample."""
+        """Score a learner's (30, 225) sequence using seated/standing-invariant upper-body & handshape DTW."""
         if target_sign not in self.label_map:
             raise ValueError(f"Unknown sign: {target_sign}")
         idx = self.label_map[target_sign]
         ref_samples = self.X_ref[self.y_ref == idx]
 
-        # Find the closest reference sample to avoid averaging-blur across signers
+        learner_pose = learner_seq[:, UPPER_POSE_SLICE]
+        learner_lh = self._wrist_centered_hand(learner_seq, LH_SLICE)
+        learner_rh = self._wrist_centered_hand(learner_seq, RH_SLICE)
+
         best_result = None
         for ref_seq in ref_samples:
-            pose_err = self._region_dtw(learner_seq, ref_seq, POSE_SLICE)
-            lh_err = self._region_dtw(learner_seq, ref_seq, LH_SLICE)
-            rh_err = self._region_dtw(learner_seq, ref_seq, RH_SLICE)
-            total_err = 0.2 * pose_err + 0.4 * lh_err + 0.4 * rh_err
+            ref_pose = ref_seq[:, UPPER_POSE_SLICE]
+            ref_lh = self._wrist_centered_hand(ref_seq, LH_SLICE)
+            ref_rh = self._wrist_centered_hand(ref_seq, RH_SLICE)
+
+            pose_err = self._dtw_mean_dist(learner_pose, ref_pose)
+            lh_err = self._dtw_mean_dist(learner_lh, ref_lh)
+            rh_err = self._dtw_mean_dist(learner_rh, ref_rh)
+
+            # Weight active signing hand(s) higher so a resting hand on a desk does not penalize 1-handed signs
+            lh_active = self._is_hand_active(ref_seq, LH_SLICE)
+            rh_active = self._is_hand_active(ref_seq, RH_SLICE)
+
+            if lh_active and rh_active:
+                w_pose, w_lh, w_rh = 0.35, 0.325, 0.325
+            elif rh_active and not lh_active:
+                w_pose, w_lh, w_rh = 0.35, 0.10, 0.55
+            elif lh_active and not rh_active:
+                w_pose, w_lh, w_rh = 0.35, 0.55, 0.10
+            else:
+                w_pose, w_lh, w_rh = 0.40, 0.30, 0.30
+
+            total_err = w_pose * pose_err + w_lh * lh_err + w_rh * rh_err
 
             if best_result is None or total_err < best_result[0]:
-                best_result = (total_err, pose_err, lh_err, rh_err)
+                best_result = (total_err, pose_err, lh_err, rh_err, lh_active, rh_active)
 
-        total_err, pose_err, lh_err, rh_err = best_result
+        total_err, pose_err, lh_err, rh_err, lh_active, rh_active = best_result
 
         # Map DTW error to 0-100 score
-        score = int(round(100 * np.exp(-0.12 * total_err)))
+        score = int(round(100 * np.exp(-0.24 * total_err)))
         score = max(0, min(100, score))
 
         feedback = []
         if score >= 80:
             feedback.append("Great job! Your handshape and movement closely match the reference.")
         else:
-            if rh_err > 2.2:
-                feedback.append("Right hand shape or position needs adjustment.")
-            if lh_err > 2.2:
-                feedback.append("Left hand shape or position needs adjustment.")
-            if pose_err > 2.2:
-                feedback.append("Check your arm/shoulder posture and movement range.")
+            if rh_active and rh_err > 1.8:
+                feedback.append("Right hand shape or finger curl needs adjustment.")
+            if lh_active and lh_err > 1.8:
+                feedback.append("Left hand shape or finger curl needs adjustment.")
+            if pose_err > 2.0:
+                feedback.append("Check your arm/wrist movement range and upper-body framing.")
             if not feedback:
                 feedback.append("Good attempt—try slowing down slightly for smoother alignment.")
 
@@ -83,7 +121,6 @@ class LearningCoachService:
 
 def sm2_schedule(score: int, repetitions: int = 0, interval: int = 1, ease_factor: float = 2.5) -> dict:
     """SM-2 spaced repetition scheduler based on 0-100 sign score."""
-    # Convert 0-100 score to SM-2 quality (0-5)
     quality = min(5, int(score // 20))
 
     if quality < 3:
@@ -115,13 +152,11 @@ if __name__ == "__main__":
     y_test = np.load(f"{DATA_DIR}/y_test.npy")
     idx_to_label = {v: k for k, v in coach.label_map.items()}
 
-    # Test 1: Matching sign (should score high)
     sample_sign = idx_to_label[y_test[0]]
     res_match = coach.evaluate_attempt(X_test[0], sample_sign)
     print("Matching sign test:", res_match)
     print("Next review schedule:", sm2_schedule(res_match["score"]))
 
-    # Test 2: Wrong sign (should score low and give feedback)
     wrong_sign = idx_to_label[(y_test[0] + 1) % len(idx_to_label)]
     res_wrong = coach.evaluate_attempt(X_test[0], wrong_sign)
     print("\nWrong sign test:", res_wrong)
