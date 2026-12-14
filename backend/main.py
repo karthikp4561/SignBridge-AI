@@ -398,13 +398,13 @@ def predict_sign_frames(payload: PredictFramesRequest):
         combined.append({"sign": sign_name, "confidence": final_score})
 
     combined.sort(key=lambda x: x["confidence"], reverse=True)
-    top3 = combined[:3]
-    best = top3[0] if top3 else {"sign": "unknown", "confidence": 0.0}
+    top6 = combined[:6]
+    best = top6[0] if top6 else {"sign": "unknown", "confidence": 0.0}
 
     return {
         "prediction": best["sign"],
         "confidence": best["confidence"],
-        "top_predictions": top3,
+        "top_predictions": top6,
     }
 @app.post("/api/nlp/tts")
 def text_to_speech(payload: TTSRequest):

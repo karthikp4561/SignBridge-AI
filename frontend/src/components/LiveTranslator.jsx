@@ -29,7 +29,7 @@ export default function LiveTranslator() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  // Continuous live-mode refs (avoid stale closures in async loop)
+  // Continuous live-mode refs (avoid stale closures in async loop & button handlers)
   const liveActiveRef = useRef(false);
   const samplerTimerRef = useRef(null);
   const ringBufferRef = useRef([]);
@@ -47,7 +47,7 @@ export default function LiveTranslator() {
   const [liveMode, setLiveMode] = useState(false);
   const [bufferCount, setBufferCount] = useState(0);
   const [liveHud, setLiveHud] = useState({ sign: "", confidence: 0, status: "idle" });
-  const [minConfidence, setMinConfidence] = useState(75);
+  const [minConfidence, setMinConfidence] = useState(50);
   const [autoSpeak, setAutoSpeak] = useState(true);
 
   const [recording, setRecording] = useState(false);
@@ -62,7 +62,7 @@ export default function LiveTranslator() {
   const [generatingSentence, setGeneratingSentence] = useState(false);
   const [error, setError] = useState("");
 
-  // Keep refs synced with latest React state for the continuous loop
+  // Keep refs synced synchronously with React state
   const glossesRef = useRef(glosses);
   const languageRef = useRef(language);
   const minConfidenceRef = useRef(minConfidence);
@@ -102,15 +102,81 @@ export default function LiveTranslator() {
     navigator.mediaDevices?.addEventListener?.("devicechange", loadCameras);
     return () => {
       navigator.mediaDevices?.removeEventListener?.("devicechange", loadCameras);
-      stopLiveMode();
-      stopCamera();
+      haltLiveLoop();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
     };
   }, []);
 
+  function speakFallback(text, langName) {
+    if (!text || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const langObj = LANGUAGES.find((l) => l.name === langName) || LANGUAGES[0];
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = langObj.code;
+    utterance.rate = 0.95;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  async function translateGlossList(targetGlosses, shouldSpeak) {
+    if (!targetGlosses || targetGlosses.length === 0) return;
+    const targetLang = languageRef.current;
+    setGeneratingSentence(true);
+    try {
+      const res = await glossesToSentence(targetGlosses, false, targetLang);
+      const translated = res.sentence || "";
+      setSentence(translated);
+      if (shouldSpeak && translated) {
+        try {
+          await speakRegionalText(translated, targetLang);
+        } catch {
+          speakFallback(translated, targetLang);
+        }
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGeneratingSentence(false);
+    }
+  }
+
+  function haltLiveLoop() {
+    liveActiveRef.current = false;
+    if (samplerTimerRef.current) {
+      clearInterval(samplerTimerRef.current);
+      samplerTimerRef.current = null;
+    }
+    ringBufferRef.current = [];
+    streakSignRef.current = "";
+    streakCountRef.current = 0;
+    lastCommittedSignRef.current = "";
+    idleStreakRef.current = 0;
+    setLiveMode(false);
+    setBufferCount(0);
+    setLiveHud({ sign: "", confidence: 0, status: "idle" });
+  }
+
+  async function stopLiveMode(triggerAutoSpeak = true) {
+    haltLiveLoop();
+    if (
+      triggerAutoSpeak &&
+      hasUnprocessedGlossRef.current &&
+      glossesRef.current.length > 0
+    ) {
+      hasUnprocessedGlossRef.current = false;
+      await translateGlossList(glossesRef.current, autoSpeakRef.current);
+    }
+  }
+
   async function startCamera(deviceId = selectedCamera) {
     setError("");
-    stopLiveMode();
-    stopCamera();
+    haltLiveLoop();
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
     try {
       const videoConstraints =
         typeof deviceId === "string" && deviceId
@@ -132,8 +198,8 @@ export default function LiveTranslator() {
     }
   }
 
-  function stopCamera() {
-    stopLiveMode();
+  async function stopCamera() {
+    await stopLiveMode(true);
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -141,50 +207,23 @@ export default function LiveTranslator() {
     setCameraOn(false);
   }
 
-  function stopLiveMode() {
-    liveActiveRef.current = false;
-    if (samplerTimerRef.current) {
-      clearInterval(samplerTimerRef.current);
-      samplerTimerRef.current = null;
-    }
-    ringBufferRef.current = [];
-    streakSignRef.current = "";
-    streakCountRef.current = 0;
-    lastCommittedSignRef.current = "";
-    idleStreakRef.current = 0;
-    setLiveMode(false);
-    setBufferCount(0);
-    setLiveHud({ sign: "", confidence: 0, status: "idle" });
-  }
-
-  async function translateGlossList(targetGlosses, shouldSpeak) {
-    if (!targetGlosses || targetGlosses.length === 0) return;
-    const targetLang = languageRef.current;
-    setGeneratingSentence(true);
-    try {
-      const res = await glossesToSentence(targetGlosses, false, targetLang);
-      const translated = res.sentence || "";
-      setSentence(translated);
-      if (shouldSpeak && translated) {
-        await speakRegionalText(translated, targetLang);
-      }
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setGeneratingSentence(false);
-    }
+  function appendGloss(signWord) {
+    if (!signWord || signWord === "unknown") return;
+    const next = [...glossesRef.current, signWord];
+    glossesRef.current = next;
+    hasUnprocessedGlossRef.current = true;
+    setGlosses(next);
   }
 
   async function startLiveMode() {
     if (!cameraOn || !videoRef.current || liveActiveRef.current) return;
     setError("");
-    stopLiveMode();
+    haltLiveLoop();
 
     liveActiveRef.current = true;
     setLiveMode(true);
     setLiveHud({ sign: "", confidence: 0, status: "buffering" });
 
-    // Lightweight offscreen canvas for continuous 15 FPS sampling
     const offscreen = document.createElement("canvas");
     offscreen.width = 320;
     offscreen.height = 240;
@@ -204,7 +243,6 @@ export default function LiveTranslator() {
       setBufferCount(buf.length);
     }, SAMPLE_INTERVAL_MS);
 
-    // Non-overlapping sliding-window inference loop
     while (liveActiveRef.current) {
       if (ringBufferRef.current.length < WINDOW_SIZE) {
         await new Promise((r) => setTimeout(r, 150));
@@ -235,11 +273,9 @@ export default function LiveTranslator() {
             streakCountRef.current = 1;
           }
 
-          // Commit sign once confirmed across 2 consecutive sliding windows
           if (streakCountRef.current >= 2 && lastCommittedSignRef.current !== predSign) {
             lastCommittedSignRef.current = predSign;
-            hasUnprocessedGlossRef.current = true;
-            setGlosses((prev) => [...prev, predSign]);
+            appendGloss(predSign);
             setLiveHud({ sign: predSign, confidence: predConf, status: "committed" });
           } else {
             setLiveHud({
@@ -249,7 +285,6 @@ export default function LiveTranslator() {
             });
           }
         } else {
-          // Signer lowered hands or transitioned between signs
           streakSignRef.current = "";
           streakCountRef.current = 0;
           idleStreakRef.current += 1;
@@ -260,11 +295,9 @@ export default function LiveTranslator() {
             status: "listening",
           });
 
-          // Unlock duplicate guard after 2 idle windows so repeated words can be signed
           if (idleStreakRef.current >= 2) {
             lastCommittedSignRef.current = "";
 
-            // Auto-translate sentence on natural pause if new glosses were captured
             if (hasUnprocessedGlossRef.current && glossesRef.current.length > 0) {
               hasUnprocessedGlossRef.current = false;
               await translateGlossList(glossesRef.current, autoSpeakRef.current);
@@ -281,10 +314,9 @@ export default function LiveTranslator() {
     }
   }
 
-  // Single 3-second sign capture (manual mode)
   async function handleCaptureSign() {
     if (!cameraOn || !videoRef.current) return;
-    stopLiveMode();
+    haltLiveLoop();
     setError("");
     setCapturedCount(0);
 
@@ -315,7 +347,7 @@ export default function LiveTranslator() {
       const res = await predictSignFrames(frames);
       setLastResult(res);
       if (res.prediction && res.prediction !== "unknown") {
-        setGlosses((prev) => [...prev, res.prediction]);
+        appendGloss(res.prediction);
       }
     } catch (err) {
       setError(err.message);
@@ -325,28 +357,37 @@ export default function LiveTranslator() {
   }
 
   async function handleBuildSentence(speak = false) {
-    if (!glosses.length) return;
+    if (!glossesRef.current.length) return;
     setError("");
     hasUnprocessedGlossRef.current = false;
-    await translateGlossList(glosses, speak);
+    await translateGlossList(glossesRef.current, speak);
   }
 
   function removeGloss(idx) {
-    setGlosses((prev) => prev.filter((_, i) => i !== idx));
+    const next = glossesRef.current.filter((_, i) => i !== idx);
+    glossesRef.current = next;
+    hasUnprocessedGlossRef.current = next.length > 0;
+    setGlosses(next);
   }
 
   function undoLastGloss() {
-    setGlosses((prev) => prev.slice(0, -1));
+    const next = glossesRef.current.slice(0, -1);
+    glossesRef.current = next;
+    hasUnprocessedGlossRef.current = next.length > 0;
+    setGlosses(next);
     lastCommittedSignRef.current = "";
   }
 
   function clearAll() {
+    glossesRef.current = [];
     setGlosses([]);
     setSentence("");
     setLastResult(null);
     lastCommittedSignRef.current = "";
     hasUnprocessedGlossRef.current = false;
   }
+
+  const topMatches = lastResult?.top_predictions?.slice(0, 6) || [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -365,7 +406,7 @@ export default function LiveTranslator() {
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl">
             <span className="text-slate-500 font-medium">Confidence:</span>
-            {[65, 75, 85].map((pct) => (
+            {[50, 60, 70, 80].map((pct) => (
               <button
                 key={pct}
                 type="button"
@@ -400,7 +441,7 @@ export default function LiveTranslator() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Webcam Feed & Top-3 Predictions */}
+        {/* Left: Webcam Feed & Top-6 Predictions */}
         <div className="lg:col-span-7 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-800">Webcam Input</h3>
@@ -491,11 +532,11 @@ export default function LiveTranslator() {
                   </button>
                 ) : (
                   <button
-                    onClick={stopLiveMode}
+                    onClick={() => stopLiveMode(true)}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 transition cursor-pointer"
                   >
                     <PauseCircle className="w-4 h-4" />
-                    Pause Live Mode
+                    Pause & Speak
                   </button>
                 )}
 
@@ -536,25 +577,25 @@ export default function LiveTranslator() {
             )}
           </div>
 
-          {/* Top-3 Predictions */}
-          {lastResult?.top_predictions?.length > 0 && (
+          {/* Top-6 Predictions */}
+          {topMatches.length > 0 && (
             <div className="p-4 rounded-2xl bg-[#FAF9F6] border border-slate-200/80 flex flex-col gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Top Matches (Click to append)
+                Top {topMatches.length} Matches (Click to append)
               </span>
-              <div className="grid grid-cols-3 gap-2">
-                {lastResult.top_predictions.map((p) => (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {topMatches.map((p, idx) => (
                   <button
-                    key={p.sign}
-                    onClick={() => {
-                      hasUnprocessedGlossRef.current = true;
-                      setGlosses((prev) => [...prev, p.sign]);
-                    }}
+                    key={`${p.sign}-${idx}`}
+                    onClick={() => appendGloss(p.sign)}
                     className="p-2.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 text-left transition cursor-pointer"
                   >
-                    <p className="text-xs font-semibold text-slate-900 capitalize">
-                      {p.sign}
-                    </p>
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-xs font-semibold text-slate-900 capitalize truncate">
+                        {p.sign}
+                      </p>
+                      <span className="text-[10px] font-mono text-slate-400">#{idx + 1}</span>
+                    </div>
                     <p className="text-[11px] font-medium text-teal-700 mt-0.5">
                       {p.confidence}% match
                     </p>
