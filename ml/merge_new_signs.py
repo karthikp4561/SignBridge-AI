@@ -1,5 +1,5 @@
+import argparse
 import json
-import os
 import re
 import shutil
 from pathlib import Path
@@ -8,7 +8,6 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-RAW_DIR = Path("data/raw/Adjectives")
 PROCESSED_DIR = Path("data/processed")
 BACKUP_DIR = Path("data/processed_backup_50")
 SEQUENCE_LENGTH = 30
@@ -18,14 +17,15 @@ mp_holistic = mp.solutions.holistic
 
 
 def clean_sign_name(folder_name: str) -> str:
-    # Converts "1. loud" -> "loud", "5. Beautiful" -> "beautiful"
-    cleaned = re.sub(r"^\d+\.\s*", "", folder_name).strip().lower()
-    return cleaned
+    # Converts "3. Big large" -> "biglarge" to match existing label_map.json keys
+    no_prefix = re.sub(r"^\d+\.\s*", "", folder_name).strip().lower()
+    return re.sub(r"[^a-z0-9]", "", no_prefix)
 
 
 def extract_video_sequence(video_path: Path, holistic) -> np.ndarray | None:
     cap = cv2.VideoCapture(str(video_path))
-    frames_kp = []
+    active_kp = []
+    all_kp = []
 
     while cap.isOpened():
         ret, frame = cap.read()
@@ -71,21 +71,40 @@ def extract_video_sequence(video_path: Path, holistic) -> np.ndarray | None:
         kp = np.concatenate(
             [parts["pose"].flatten(), parts["left_hand"].flatten(), parts["right_hand"].flatten()]
         )
-        frames_kp.append(kp)
+        all_kp.append(kp)
+
+        if results.left_hand_landmarks or results.right_hand_landmarks:
+            active_kp.append(kp)
 
     cap.release()
 
-    if len(frames_kp) < 5:
+    chosen = active_kp if len(active_kp) >= 5 else all_kp
+    if len(chosen) < 5:
         return None
 
-    arr = np.array(frames_kp, dtype=np.float32)
+    arr = np.array(chosen, dtype=np.float32)
     indices = np.linspace(0, len(arr) - 1, SEQUENCE_LENGTH).astype(int)
     return arr[indices]
 
 
 def main():
-    if not RAW_DIR.exists():
-        raise FileNotFoundError(f"Missing folder: {RAW_DIR}")
+    parser = argparse.ArgumentParser(description="Merge new ISL sign videos into data/processed")
+    parser.add_argument(
+        "--raw-dir",
+        type=Path,
+        default=Path("data/raw/new_signs"),
+        help="Folder containing sign subfolders (e.g. data/raw/new_signs)",
+    )
+    parser.add_argument(
+        "--max-clips",
+        type=int,
+        default=25,
+        help="Maximum clips per sign to keep class counts balanced",
+    )
+    args = parser.parse_args()
+
+    if not args.raw_dir.exists():
+        raise FileNotFoundError(f"Missing folder: {args.raw_dir}")
 
     # 1. Backup original 50-sign processed data once
     if not BACKUP_DIR.exists():
@@ -116,11 +135,14 @@ def main():
         min_detection_confidence=0.5,
         min_tracking_confidence=0.5,
     ) as holistic:
-        for sign_dir in sorted(RAW_DIR.iterdir()):
+        for sign_dir in sorted(args.raw_dir.iterdir()):
             if not sign_dir.is_dir():
                 continue
 
             sign_name = clean_sign_name(sign_dir.name)
+            if not sign_name:
+                continue
+
             if sign_name in label_map:
                 class_id = label_map[sign_name]
                 status = "existing"
@@ -131,14 +153,20 @@ def main():
                 status = "NEW"
 
             videos = [p for p in sorted(sign_dir.iterdir()) if p.suffix.lower() in VIDEO_EXTS]
+            if len(videos) > args.max_clips:
+                videos = videos[: args.max_clips]
+
             seqs = []
             for vid in videos:
                 seq = extract_video_sequence(vid, holistic)
                 if seq is not None:
                     seqs.append(seq)
 
-            if not seqs:
-                print(f"[SKIP] {sign_name}: no valid videos found")
+            if len(seqs) < 3:
+                print(f"[SKIP] {sign_name}: fewer than 3 valid videos found ({len(seqs)})")
+                if status == "NEW":
+                    del label_map[sign_name]
+                    next_id -= 1
                 continue
 
             # Shuffle and split 70% train / 15% val / 15% test
@@ -164,7 +192,6 @@ def main():
                 f"{n_train} train, {n_val} val, {len(seqs) - n_train - n_val} test"
             )
 
-    # 3. Concatenate and save
     if new_X_tr:
         X_train = np.concatenate([X_train, np.array(new_X_tr, dtype=np.float32)], axis=0)
         y_train = np.concatenate([y_train, np.array(new_y_tr, dtype=y_train.dtype)], axis=0)
