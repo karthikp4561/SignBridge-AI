@@ -3,6 +3,7 @@ import {
   Camera,
   CameraOff,
   CircleDot,
+  Eye,
   Loader2,
   PauseCircle,
   Radio,
@@ -13,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { glossesToSentence, predictSignFrames, speakRegionalText } from "../api";
+import WebcamOverlay from "./WebcamOverlay";
 
 const LANGUAGES = [
   { name: "English", code: "en-IN", native: "English" },
@@ -49,6 +51,7 @@ export default function LiveTranslator() {
   const [liveHud, setLiveHud] = useState({ sign: "", confidence: 0, status: "idle" });
   const [minConfidence, setMinConfidence] = useState(50);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [showOverlay, setShowOverlay] = useState(true);
 
   const [recording, setRecording] = useState(false);
   const [countdown, setCountdown] = useState(null);
@@ -443,8 +446,23 @@ export default function LiveTranslator() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Webcam Feed & Top-6 Predictions */}
         <div className="lg:col-span-7 flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-800">Webcam Input</h3>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-slate-800">Webcam Input</h3>
+              <button
+                type="button"
+                onClick={() => setShowOverlay((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+                  showOverlay
+                    ? "bg-teal-50 border-teal-200 text-teal-700"
+                    : "bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                <Eye className="w-3 h-3" />
+                {showOverlay ? "Guide On" : "Guide Off"}
+              </button>
+            </div>
+
             {liveMode && (
               <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-700">
                 <Radio className="w-3.5 h-3.5 animate-pulse text-red-500" />
@@ -466,6 +484,13 @@ export default function LiveTranslator() {
               playsInline
               muted
               className={`w-full h-full object-cover scale-x-[-1] ${cameraOn ? "block" : "hidden"}`}
+            />
+
+            <WebcamOverlay
+              videoRef={videoRef}
+              cameraOn={cameraOn}
+              enabled={showOverlay}
+              statusPosition="bottom"
             />
 
             {!cameraOn && (

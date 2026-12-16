@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronRight,
   CircleDot,
+  Eye,
   Hand,
   Layers,
   Lightbulb,
@@ -19,6 +20,7 @@ import {
 import { evaluateSignFrames, fetchSigns, fetchUserProgress, textToSign } from "../api";
 import SignCanvas from "./SignCanvas";
 import SignAvatar3D from "./SignAvatar3D";
+import WebcamOverlay from "./WebcamOverlay";
 
 const PART_MODES = [
   { id: "full", label: "Full Sign", desc: "Complete two-hand & posture motion" },
@@ -162,6 +164,7 @@ export default function PracticeCoach({
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const [cameraOn, setCameraOn] = useState(false);
+  const [showOverlay, setShowOverlay] = useState(true);
   const [cameras, setCameras] = useState([]);
   const [selectedCamera, setSelectedCamera] = useState("");
 
@@ -751,6 +754,12 @@ export default function PracticeCoach({
               playsInline
               muted
               className={`w-full h-full object-cover scale-x-[-1] ${cameraOn ? "block" : "hidden"}`}
+            />
+             <WebcamOverlay
+           videoRef={videoRef}
+           cameraOn={cameraOn}
+           enabled={showOverlay}
+           statusPosition="top"
             />
 
             {!cameraOn && (
