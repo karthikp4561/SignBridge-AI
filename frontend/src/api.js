@@ -91,3 +91,9 @@ export async function predictSignFrames(frames) {
   return res.json();
 }
 
+export async function fetchDailySummary(userId = 1) {
+  const res = await fetch(`${API_BASE}/api/users/${userId}/daily-summary`);
+  if (!res.ok) throw new Error("Failed to load daily summary");
+  return res.json();
+}
+

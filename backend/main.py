@@ -3,7 +3,9 @@ import base64
 import os
 import tempfile
 from typing import List
+from datetime import datetime, timedelta
 
+import hashlib
 import cv2
 import mediapipe as mp
 import numpy as np
@@ -344,6 +346,73 @@ def get_user_progress(user_id: int, db: Session = Depends(get_db)):
         }
         for p in items
     ]
+
+@app.get("/api/users/{user_id}/daily-summary")
+def get_daily_summary(user_id: int, db: Session = Depends(get_db)):
+    today = datetime.utcnow().date()
+    today_str = today.isoformat()
+
+    # 1. Calculate consecutive daily practice streak from PracticeAttempt timestamps
+    attempts = (
+        db.query(PracticeAttempt)
+        .filter(PracticeAttempt.user_id == user_id)
+        .order_by(PracticeAttempt.created_at.desc())
+        .all()
+    )
+    practice_dates = sorted(
+        {a.created_at.date() for a in attempts if a.created_at is not None},
+        reverse=True,
+    )
+    practiced_today = today in practice_dates
+
+    streak_days = 0
+    if practice_dates and practice_dates[0] >= today - timedelta(days=1):
+        expected = practice_dates[0]
+        for d in practice_dates:
+            if d == expected:
+                streak_days += 1
+                expected -= timedelta(days=1)
+            elif d < expected:
+                break
+
+    # 2. Compute due SM-2 reviews and mastered count from UserProgress
+    progress_rows = db.query(UserProgress).filter(UserProgress.user_id == user_id).all()
+    due_signs = sorted(
+        [
+            p.sign_name
+            for p in progress_rows
+            if p.next_review_date and p.next_review_date[:10] <= today_str
+        ]
+    )
+    mastered_count = sum(1 for p in progress_rows if (p.last_score or 0) >= 80)
+
+    # 3. Deterministic Sign of the Day across all loaded ISL classes
+    all_signs = sorted(coach_service.label_map.keys())
+    sign_of_the_day = ""
+    if all_signs:
+        digest = int(hashlib.sha256(today_str.encode("utf-8")).hexdigest(), 16)
+        sign_of_the_day = all_signs[digest % len(all_signs)]
+
+    sotd_completed_today = any(
+        a.sign_name == sign_of_the_day and a.created_at and a.created_at.date() == today
+        for a in attempts
+    )
+    sotd_progress = next(
+        (p for p in progress_rows if p.sign_name == sign_of_the_day), None
+    )
+
+    return {
+        "date": today_str,
+        "streak_days": streak_days,
+        "practiced_today": practiced_today,
+        "due_count": len(due_signs),
+        "due_signs": due_signs,
+        "mastered_count": mastered_count,
+        "total_signs": len(all_signs),
+        "sign_of_the_day": sign_of_the_day,
+        "sotd_completed_today": sotd_completed_today,
+        "sotd_last_score": sotd_progress.last_score if sotd_progress else None,
+    }
 
 
 @app.post("/api/sign/from-text")

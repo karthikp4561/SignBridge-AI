@@ -14,6 +14,7 @@ import SpeechToSign from "./components/SpeechToSign";
 import PracticeCoach from "./components/PracticeCoach";
 import ReviewProgress from "./components/ReviewProgress";
 import LiveTranslator from "./components/LiveTranslator";
+import DailySignCard from "./components/DailySignCard";
 
 const TABS = [
   { id: "coach", label: "Practice & Learn", icon: BookOpen },
@@ -130,9 +131,17 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2 text-xs font-medium text-slate-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-xs">
             <CheckCircle2 className="w-4 h-4 text-teal-600" />
-            <span>Model: SignTransformer · 95.40% Test Acc</span>
+            <span>Model: SignTransformer · 90.97% Test Acc</span>
           </div>
         </div>
+
+        {/* Daily Streak, Due Reviews & Sign of the Day */}
+        <DailySignCard
+        userId={1}
+        refreshKey={activeTab}
+        onPracticeSign={handleLaunchPractice}
+        onStartReviewQueue={handleStartReviewQueue}
+       />
 
         {/* Active Module Container */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 min-h-[460px]">
