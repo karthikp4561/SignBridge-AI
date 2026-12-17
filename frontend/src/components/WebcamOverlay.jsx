@@ -71,11 +71,13 @@ async function getLandmarkers() {
   return cachedLandmarkersPromise;
 }
 
-function drawCornerBrackets(ctx, x, y, w, h, color, len = 22) {
+function drawCornerBrackets(ctx, x, y, w, h, color, len = 24) {
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 5;
   ctx.lineCap = "round";
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
 
   // Top-left
   ctx.beginPath();
@@ -269,39 +271,50 @@ export default function WebcamOverlay({
           updateFramingState(currentState, currentLabel, now);
 
           const isOptimal = currentState === "optimal";
-          const isWarning = currentState === "low";
-          const frameColor = isOptimal
-            ? "rgba(16, 185, 129, 0.92)"
-            : isWarning
-              ? "rgba(245, 158, 11, 0.95)"
-              : "rgba(255, 255, 255, 0.35)";
+       const isWarning = currentState === "low";
 
-          // Draw capture zone border & corner brackets
-          ctx.save();
-          ctx.strokeStyle = isOptimal
-            ? "rgba(16, 185, 129, 0.35)"
-            : isWarning
-              ? "rgba(245, 158, 11, 0.45)"
-              : "rgba(255, 255, 255, 0.16)";
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([6, 6]);
-          ctx.strokeRect(zoneX, zoneY, zoneW, zoneH);
-          ctx.restore();
+       // High-contrast colors visible against bright indoor lighting
+       const frameColor = isOptimal
+         ? "rgba(0, 255, 102, 1)" // Bright green
+         : isWarning
+           ? "rgba(255, 45, 45, 1)" // Bright red
+           : "rgba(255, 255, 255, 0.85)";
 
-          drawCornerBrackets(ctx, zoneX, zoneY, zoneW, zoneH, frameColor, 20);
+       const borderColor = isOptimal
+         ? "rgba(34, 255, 119, 0.9)"
+         : isWarning
+           ? "rgba(255, 59, 59, 0.92)"
+           : "rgba(255, 255, 255, 0.55)";
 
-          // Draw desk-edge warning line when hands dip low
-          if (isWarning) {
-            ctx.save();
-            ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
-            ctx.lineWidth = 2;
-            ctx.setLineDash([8, 5]);
-            ctx.beginPath();
-            ctx.moveTo(zoneX, deskCutoffY);
-            ctx.lineTo(zoneX + zoneW, deskCutoffY);
-            ctx.stroke();
-            ctx.restore();
-          }
+       // Draw capture zone dashed border
+       ctx.save();
+       ctx.strokeStyle = borderColor;
+       ctx.lineWidth = 2.5;
+       ctx.setLineDash([8, 6]);
+       if (isOptimal || isWarning) {
+         ctx.shadowColor = frameColor;
+         ctx.shadowBlur = 6;
+       }
+       ctx.strokeRect(zoneX, zoneY, zoneW, zoneH);
+       ctx.restore();
+
+       // Draw bold glowing corner brackets
+       drawCornerBrackets(ctx, zoneX, zoneY, zoneW, zoneH, frameColor, 26);
+
+       // Draw bright red desk-edge warning line when hands dip low
+       if (isWarning) {
+         ctx.save();
+         ctx.strokeStyle = "rgba(255, 45, 45, 1)";
+         ctx.lineWidth = 3;
+         ctx.setLineDash([10, 6]);
+         ctx.shadowColor = "rgba(255, 45, 45, 0.85)";
+         ctx.shadowBlur = 8;
+         ctx.beginPath();
+         ctx.moveTo(zoneX, deskCutoffY);
+         ctx.lineTo(zoneX + zoneW, deskCutoffY);
+         ctx.stroke();
+         ctx.restore();
+       }
 
           // Draw upper-body skeleton lines & joints
           if (latestPoseLandmarks) {
