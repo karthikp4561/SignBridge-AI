@@ -1,5 +1,6 @@
 import json
 import re
+import av
 import numpy as np
 from faster_whisper import WhisperModel
 
@@ -10,6 +11,36 @@ STOP_WORDS = {
     "a", "an", "the", "is", "are", "am", "was", "were",
     "to", "of", "in", "on", "at", "for", "with", "be",
 }
+
+
+def _decode_audio_16k(audio_path: str, sampling_rate: int = 16000) -> np.ndarray:
+    """Decode audio or video files to 16 kHz mono float32 without metadata_errors."""
+    chunks = []
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=sampling_rate)
+
+    with av.open(audio_path, mode="r") as container:
+        if not container.streams.audio:
+            raise ValueError("No audio track found in the uploaded file.")
+
+        for frame in container.decode(audio=0):
+            frame.pts = None
+            resampled = resampler.resample(frame)
+            if resampled:
+                frames = resampled if isinstance(resampled, list) else [resampled]
+                for rf in frames:
+                    chunks.append(rf.to_ndarray().reshape(-1))
+
+        flushed = resampler.resample(None)
+        if flushed:
+            frames = flushed if isinstance(flushed, list) else [flushed]
+            for rf in frames:
+                chunks.append(rf.to_ndarray().reshape(-1))
+
+    if not chunks:
+        raise ValueError("Could not decode any audio samples from the uploaded file.")
+
+    audio = np.concatenate(chunks, axis=0)
+    return audio.astype(np.float32) / 32768.0
 
 
 class SpeechToSignService:
@@ -34,7 +65,7 @@ class SpeechToSignService:
         return self._whisper
 
     def _match_sign(self, word: str) -> str | None:
-        """Match a word to one of the 50 trained ISL signs."""
+        """Match a word to one of the trained ISL signs."""
         if word in self.label_map:
             return word
         # Simple substring match for compound labels like 'biglarge'
@@ -79,7 +110,8 @@ class SpeechToSignService:
         }
 
     def transcribe_audio(self, audio_path: str) -> str:
-        segments, _ = self.whisper.transcribe(audio_path, beam_size=5)
+        audio = _decode_audio_16k(audio_path, sampling_rate=16000)
+        segments, _ = self.whisper.transcribe(audio, beam_size=5)
         return " ".join(seg.text.strip() for seg in segments).strip()
 
     def audio_to_sign_sequence(self, audio_path: str, include_landmarks: bool = False) -> dict:
