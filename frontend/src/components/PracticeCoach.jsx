@@ -7,6 +7,7 @@ import {
   ChevronRight,
   CircleDot,
   Eye,
+  EyeOff,
   Hand,
   Layers,
   Lightbulb,
@@ -14,6 +15,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Sparkles,
   UserCheck,
   X,
 } from "lucide-react";
@@ -168,6 +170,12 @@ export default function PracticeCoach({
   const [cameras, setCameras] = useState([]);
   const [selectedCamera, setSelectedCamera] = useState("");
 
+  // Phase 3: Ghost Comparison state
+  const [showGhost, setShowGhost] = useState(true);
+  const [ghostOpacity, setGhostOpacity] = useState(0.6);
+  const [syncGhostOnRecord, setSyncGhostOnRecord] = useState(true);
+  const [ghostResetToken, setGhostResetToken] = useState(0);
+
   const [countdown, setCountdown] = useState(null);
   const [recording, setRecording] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
@@ -278,6 +286,7 @@ export default function PracticeCoach({
     if (!selectedSign) return;
     setEvaluation(null);
     setIsPlaying(true);
+    setGhostResetToken((t) => t + 1);
     textToSign(selectedSign, true)
       .then((data) => {
         const match = data.items?.find((i) => i.type === "sign");
@@ -328,11 +337,21 @@ export default function PracticeCoach({
     setEvaluation(null);
     setCapturedCount(0);
 
+    // Hold ghost on starting frame during 3-2-1 countdown when sync is enabled
+    if (syncGhostOnRecord && showGhost) {
+      setGhostResetToken((t) => t + 1);
+    }
+
     for (let c = 3; c >= 1; c--) {
       setCountdown(c);
       await new Promise((r) => setTimeout(r, 800));
     }
     setCountdown(null);
+
+    if (syncGhostOnRecord && showGhost) {
+      setIsPlaying(true);
+      setGhostResetToken((t) => t + 1);
+    }
     setRecording(true);
 
     const offscreen = document.createElement("canvas");
@@ -438,11 +457,11 @@ export default function PracticeCoach({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Practice Session — Guided Curriculum & Learning Coach
+            Practice Session — Guided Curriculum &amp; Learning Coach
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Select any sign, isolate <strong>Left Hand</strong>, <strong>Right Hand</strong>, or{" "}
-            <strong>Posture</strong> on the 3D avatar, then record on camera.
+            <strong>Posture</strong>, and mirror the live <strong>Ghost Skeleton</strong> on camera.
           </p>
         </div>
 
@@ -728,9 +747,9 @@ export default function PracticeCoach({
           )}
         </div>
 
-        {/* Right: Live Webcam Practice */}
+        {/* Right: Live Webcam Practice + Ghost Comparison Overlay */}
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-800">
               Your Live Webcam Practice
               {focusPart !== "full" && (
@@ -739,12 +758,105 @@ export default function PracticeCoach({
                 </span>
               )}
             </h3>
-            {recording && (
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-red-600">
-                <CircleDot className="w-3.5 h-3.5 animate-pulse" />
-                Recording {capturedCount}/30 frames
+
+            <div className="flex items-center gap-1.5">
+              {recording && (
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-red-600 mr-1">
+                  <CircleDot className="w-3.5 h-3.5 animate-pulse" />
+                  {capturedCount}/30
+                </span>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowOverlay((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                  showOverlay
+                    ? "bg-slate-900 text-white border-slate-900"
+                    : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                }`}
+                title="Toggle framing guide box"
+              >
+                {showOverlay ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                Framing
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowGhost((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                  showGhost
+                    ? "bg-purple-600 text-white border-purple-600 shadow-2xs"
+                    : "bg-white text-slate-600 border-slate-200 hover:border-purple-400 hover:text-purple-700"
+                }`}
+                title="Toggle reference ghost skeleton on webcam"
+              >
+                <Sparkles className="w-3 h-3" />
+                Ghost
+              </button>
+            </div>
+          </div>
+
+          {/* Ghost Comparison Controls Bar */}
+          <div className="p-2 rounded-xl bg-[#FAF9F6] border border-slate-200/80 flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Sparkles className="w-3 h-3 text-purple-600" />
+                Ghost Comparison:
               </span>
-            )}
+
+              <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-teal-500" />
+                  You
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-purple-500" />
+                  Target Ghost
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+              <label className="flex items-center gap-2 text-[11px] font-medium text-slate-700 flex-1 min-w-[150px]">
+                <span className="text-slate-500 shrink-0">Opacity</span>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={0.95}
+                  step={0.05}
+                  value={ghostOpacity}
+                  disabled={!showGhost}
+                  onChange={(e) => setGhostOpacity(parseFloat(e.target.value))}
+                  className="w-full accent-purple-600 disabled:opacity-40 cursor-pointer"
+                />
+                <span className="w-8 text-right font-semibold text-purple-700">
+                  {Math.round(ghostOpacity * 100)}%
+                </span>
+              </label>
+
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={syncGhostOnRecord}
+                  disabled={!showGhost}
+                  onChange={(e) => setSyncGhostOnRecord(e.target.checked)}
+                  className="accent-purple-600 rounded"
+                />
+                Sync on 3-2-1
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setGhostResetToken((t) => t + 1)}
+                disabled={!showGhost || !refFrames.length}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:border-purple-400 hover:text-purple-700 disabled:opacity-40 transition cursor-pointer"
+                title="Restart ghost overlay from frame 1"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Restart
+              </button>
+            </div>
           </div>
 
           <div className="relative h-[460px] rounded-2xl border border-slate-200 bg-slate-900 overflow-hidden flex items-center justify-center">
@@ -755,11 +867,19 @@ export default function PracticeCoach({
               muted
               className={`w-full h-full object-cover scale-x-[-1] ${cameraOn ? "block" : "hidden"}`}
             />
-             <WebcamOverlay
-           videoRef={videoRef}
-           cameraOn={cameraOn}
-           enabled={showOverlay}
-           statusPosition="top"
+            <WebcamOverlay
+              videoRef={videoRef}
+              cameraOn={cameraOn}
+              enabled={showOverlay || showGhost}
+              showFraming={showOverlay}
+              statusPosition="top"
+              ghostFrames={refFrames}
+              showGhost={showGhost}
+              ghostOpacity={ghostOpacity}
+              ghostPlaying={countdown !== null && syncGhostOnRecord ? false : isPlaying}
+              ghostSpeed={recording && syncGhostOnRecord ? 1 : speed}
+              ghostFocusPart={focusPart}
+              ghostResetToken={ghostResetToken}
             />
 
             {!cameraOn && (
@@ -770,10 +890,15 @@ export default function PracticeCoach({
             )}
 
             {countdown !== null && (
-              <div className="absolute inset-0 bg-slate-900/50 flex items-center justify-center">
+              <div className="absolute inset-0 bg-slate-900/40 flex flex-col items-center justify-center gap-1 pointer-events-none">
                 <span className="text-7xl font-bold text-white drop-shadow-md">
                   {countdown}
                 </span>
+                {showGhost && syncGhostOnRecord && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-purple-600/85 text-white text-[11px] font-semibold">
+                    Match the starting ghost pose
+                  </span>
+                )}
               </div>
             )}
 
