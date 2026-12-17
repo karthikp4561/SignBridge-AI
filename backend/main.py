@@ -333,19 +333,96 @@ def evaluate_sign_frames(payload: FrameEvaluateRequest, db: Session = Depends(ge
     }
 
 
+REGION_LABELS = {
+    "left_hand": "Left Hand",
+    "right_hand": "Right Hand",
+    "pose": "Posture",
+    "posture": "Posture",
+}
+
+
+def _to_utc_iso(dt):
+    if dt is None:
+        return None
+    iso = dt.isoformat()
+    if dt.tzinfo is None and not iso.endswith("Z"):
+        return f"{iso}Z"
+    return iso
+
+
+def _compute_region_scores(region_errors):
+    if not isinstance(region_errors, dict):
+        return {}
+    scores = {}
+    for key, val in region_errors.items():
+        try:
+            scores[key] = max(0.0, min(100.0, round(100.0 - float(val) * 15.0, 1)))
+        except (TypeError, ValueError):
+            continue
+    return scores
+
+
 @app.get("/api/users/{user_id}/progress")
 def get_user_progress(user_id: int, db: Session = Depends(get_db)):
     items = db.query(UserProgress).filter(UserProgress.user_id == user_id).all()
-    return [
-        {
-            "sign_name": p.sign_name,
-            "last_score": p.last_score,
-            "repetitions": p.repetitions,
-            "interval_days": p.interval_days,
-            "next_review_date": p.next_review_date,
-        }
-        for p in items
-    ]
+    attempts = (
+        db.query(PracticeAttempt)
+        .filter(PracticeAttempt.user_id == user_id)
+        .order_by(PracticeAttempt.created_at.desc(), PracticeAttempt.id.desc())
+        .all()
+    )
+
+    attempts_by_sign = {}
+    for a in attempts:
+        attempts_by_sign.setdefault(a.sign_name, []).append(a)
+
+    results = []
+    for p in items:
+        sign_attempts = attempts_by_sign.get(p.sign_name, [])
+        latest = sign_attempts[0] if sign_attempts else None
+        previous = sign_attempts[1] if len(sign_attempts) > 1 else None
+
+        region_scores = _compute_region_scores(latest.region_errors) if latest else {}
+        weakest_part = None
+        weakest_score = None
+        if region_scores:
+            min_key = min(region_scores, key=region_scores.get)
+            weakest_part = REGION_LABELS.get(min_key, min_key.replace("_", " ").title())
+            weakest_score = round(region_scores[min_key])
+
+        trend_delta = None
+        if latest is not None and previous is not None:
+            trend_delta = int(latest.score) - int(previous.score)
+
+        results.append(
+            {
+                "sign_name": p.sign_name,
+                "last_score": p.last_score,
+                "repetitions": p.repetitions,
+                "interval_days": p.interval_days,
+                "next_review_date": p.next_review_date,
+                "last_practiced_at": _to_utc_iso(latest.created_at) if latest else None,
+                "attempts_count": len(sign_attempts),
+                "previous_score": int(previous.score) if previous is not None else None,
+                "trend_delta": trend_delta,
+                "region_scores": region_scores,
+                "weakest_part": weakest_part,
+                "weakest_score": weakest_score,
+                "history": [
+                    {"score": int(a.score), "created_at": _to_utc_iso(a.created_at)}
+                    for a in reversed(sign_attempts[:5])
+                ],
+            }
+        )
+
+    # Default sort: lowest score first, then oldest practiced
+    results.sort(
+        key=lambda x: (
+            x["last_score"] if x["last_score"] is not None else 0,
+            x["last_practiced_at"] or "",
+        )
+    )
+    return results
 
 @app.get("/api/users/{user_id}/daily-summary")
 def get_daily_summary(user_id: int, db: Session = Depends(get_db)):
