@@ -97,3 +97,15 @@ export async function fetchDailySummary(userId = 1) {
   return res.json();
 }
 
+export async function fetchAlphabetChart() {
+  const res = await fetch(`${API_BASE}/api/alphabet`);
+  if (!res.ok) throw new Error("Failed to load ISL alphabet chart");
+  return res.json();
+}
+
+export async function fetchAlphabetLetter(letter) {
+  const res = await fetch(`${API_BASE}/api/alphabet/${encodeURIComponent(letter)}`);
+  if (!res.ok) throw new Error(`Failed to load landmarks for letter ${letter}`);
+  return res.json();
+}
+

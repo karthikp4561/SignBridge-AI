@@ -617,6 +617,7 @@ export default function SignAvatar3D({
   isPlaying = true,
   speed = 1,
   focusPart = "full",
+  onFrameChange = null,
 }) {
   const mountRef = useRef(null);
   const controlsRef = useRef(null);
@@ -625,6 +626,8 @@ export default function SignAvatar3D({
   const loadModelFnRef = useRef(null);
   const frameBadgeRef = useRef(null);
   const fpsBadgeRef = useRef(null);
+  const onFrameChangeRef = useRef(onFrameChange);
+  const rawFrameCountRef = useRef(frames.length);
 
   const [expression, setExpression] = useState("Neutral");
   const [manualExpr, setManualExpr] = useState(false);
@@ -639,7 +642,17 @@ export default function SignAvatar3D({
     expression: "Neutral",
     focusPart: "full",
     frameFloat: 0,
+    lastRawIdx: -1,
   });
+
+  useEffect(() => {
+    onFrameChangeRef.current = onFrameChange;
+  }, [onFrameChange]);
+
+  useEffect(() => {
+    rawFrameCountRef.current = frames.length;
+    stateRef.current.lastRawIdx = -1;
+  }, [frames]);
 
   useEffect(() => {
     const precomputed = precompute60FpsFrames(frames, TARGET_PLAYBACK_FPS);
@@ -1177,6 +1190,19 @@ export default function SignAvatar3D({
         if (frameBadgeRef.current) {
           frameBadgeRef.current.textContent = `Frame ${idx + 1}/${seq.length}`;
         }
+
+        const rawCount = rawFrameCountRef.current || 1;
+        const rawIdx = Math.min(
+          rawCount - 1,
+          Math.floor((idx / seq.length) * rawCount)
+        );
+        if (rawIdx !== st.lastRawIdx) {
+          st.lastRawIdx = rawIdx;
+          if (onFrameChangeRef.current) {
+            onFrameChangeRef.current(rawIdx);
+          }
+        }
+
         updateRigPose(seq[idx]);
       } else {
         updateRigPose(null);
@@ -1227,14 +1253,14 @@ export default function SignAvatar3D({
       <div className="px-3 py-2 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {signLabel && !hideLabel ? (
-         <span className="px-2.5 py-0.5 rounded-md bg-teal-600 text-white text-xs font-semibold capitalize">
-           {signLabel}
-         </span>
-       ) : hideLabel ? (
-         <span className="px-2.5 py-0.5 rounded-md bg-purple-600 text-white text-xs font-semibold">
-           Mystery Sign
-         </span>
-       ) : null}
+            <span className="px-2.5 py-0.5 rounded-md bg-teal-600 text-white text-xs font-semibold capitalize">
+              {signLabel}
+            </span>
+          ) : hideLabel ? (
+            <span className="px-2.5 py-0.5 rounded-md bg-purple-600 text-white text-xs font-semibold">
+              Mystery Sign
+            </span>
+          ) : null}
           {PART_BADGES[focusPart] && (
             <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[11px] font-semibold">
               {PART_BADGES[focusPart]}

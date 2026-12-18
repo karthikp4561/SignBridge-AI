@@ -21,6 +21,10 @@ from backend.models import User, PracticeAttempt, UserProgress
 from backend.services.nlp_tts import GlossToSpeechService
 from backend.services.learning_coach import LearningCoachService, sm2_schedule
 from backend.services.speech_to_sign import SpeechToSignService
+from backend.services.isl_fingerspelling import (
+    build_fingerspell_sequence,
+    get_alphabet_chart,
+)
 from ml.models.architectures import SignTransformer
 from fastapi.responses import Response
 
@@ -515,7 +519,24 @@ async def audio_to_sign(
         )
     finally:
         if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+            os.remove(tmp_path) 
+
+@app.get("/api/alphabet")
+def list_alphabet():
+    chart = get_alphabet_chart()
+    return {
+        "letters": chart,
+        "real_count": sum(1 for item in chart if item["has_real_landmarks"]),
+        "total": len(chart),
+    }
+
+
+@app.get("/api/alphabet/{letter}")
+def get_alphabet_letter(letter: str):
+    clean = letter.strip().lower()
+    if len(clean) != 1 or not ("a" <= clean <= "z"):
+        raise HTTPException(status_code=400, detail="Provide a single letter A-Z.")
+    return build_fingerspell_sequence(clean, include_landmarks=True)
 
 @app.post("/api/translate/predict-frames")
 def predict_sign_frames(payload: PredictFramesRequest):

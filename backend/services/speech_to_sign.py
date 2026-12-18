@@ -3,6 +3,7 @@ import re
 import av
 import numpy as np
 from faster_whisper import WhisperModel
+from backend.services.isl_fingerspelling import build_fingerspell_sequence  
 
 DATA_DIR = "data/processed"
 
@@ -94,11 +95,9 @@ class SpeechToSignService:
                     item["landmarks"] = self.get_sign_landmarks(matched)
                 gloss_items.append(item)
             else:
-                gloss_items.append({
-                    "word": word,
-                    "type": "fingerspell",
-                    "letters": list(word),
-                })
+                gloss_items.append(
+                    build_fingerspell_sequence(word, include_landmarks=include_landmarks)
+                )
 
         return {
             "input_text": text,

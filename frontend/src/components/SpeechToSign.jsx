@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Loader2,
@@ -12,7 +12,12 @@ import {
   Upload,
   Volume2,
 } from "lucide-react";
-import { audioToSign, textToSign } from "../api";
+import {
+  audioToSign,
+  fetchAlphabetChart,
+  fetchAlphabetLetter,
+  textToSign,
+} from "../api";
 import SignCanvas from "./SignCanvas";
 import SignAvatar3D from "./SignAvatar3D";
 
@@ -44,6 +49,11 @@ export default function SpeechToSign() {
   const [viewMode, setViewMode] = useState("3d");
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
+  const [activeLetterIdx, setActiveLetterIdx] = useState(0);
+  const [showAlphabetChart, setShowAlphabetChart] = useState(false);
+  const [alphabetChart, setAlphabetChart] = useState([]);
+  const [alphaLoading, setAlphaLoading] = useState(false);
+  const [alphaError, setAlphaError] = useState("");
 
   // Live Stream speech receiver state
   const [speechLang, setSpeechLang] = useState("en-IN");
@@ -331,6 +341,78 @@ export default function SpeechToSign() {
   const activeItem = result?.items?.[activeIdx] || null;
   const activeFrames = activeItem?.landmarks || activeItem?.frames || [];
   const isFingerspell = Boolean(activeItem && activeItem.type !== "sign");
+  const canRender3D = viewMode === "3d" && (!isFingerspell || activeFrames.length > 0);
+
+  const letterSegments = useMemo(() => {
+    if (!isFingerspell) return [];
+    if (activeItem?.letter_segments?.length) return activeItem.letter_segments;
+    return (activeItem?.letters || []).map((l, i) => ({
+      letter: l.toUpperCase(),
+      index: i,
+      start_frame: i,
+      end_frame: i,
+      source: "parametric",
+    }));
+  }, [isFingerspell, activeItem]);
+
+  useEffect(() => {
+    setActiveLetterIdx(0);
+  }, [activeItem]);
+
+  const handleFrameChange = useCallback(
+    (rawIdx) => {
+      if (!isFingerspell || !letterSegments.length) return;
+      const found = letterSegments.find(
+        (seg) => rawIdx >= seg.start_frame && rawIdx <= seg.end_frame
+      );
+      if (found) {
+        setActiveLetterIdx((prev) => (prev === found.index ? prev : found.index));
+      }
+    },
+    [isFingerspell, letterSegments]
+  );
+
+  async function handleToggleAlphabetChart() {
+    const next = !showAlphabetChart;
+    setShowAlphabetChart(next);
+    if (next && alphabetChart.length === 0) {
+      setAlphaLoading(true);
+      setAlphaError("");
+      try {
+        const data = await fetchAlphabetChart();
+        setAlphabetChart(data.letters || []);
+      } catch (err) {
+        setAlphaError(err.message || "Failed to load A–Z alphabet chart.");
+      } finally {
+        setAlphaLoading(false);
+      }
+    }
+  }
+
+  async function handlePickLetter(letter) {
+    setAlphaLoading(true);
+    setAlphaError("");
+    try {
+      const seq = await fetchAlphabetLetter(letter);
+      setResult({
+        input_text: letter,
+        gloss_sequence: [`FS:${letter}`],
+        items: [seq],
+      });
+      setActiveIdx(0);
+      setActiveLetterIdx(0);
+      setViewMode("3d");
+      setIsPlaying(true);
+      setError("");
+    } catch (err) {
+      setAlphaError(err.message || `Failed to load letter ${letter}.`);
+    } finally {
+      setAlphaLoading(false);
+    }
+  }
+
+  const activeLetterSeg = letterSegments[activeLetterIdx] || letterSegments[0] || null;
+  const realAlphaCount = alphabetChart.filter((c) => c.has_real_landmarks).length;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -561,44 +643,148 @@ export default function SpeechToSign() {
       <div className="lg:col-span-7 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-800">
-            {viewMode === "3d" && !isFingerspell
-              ? "Interactive 3D Sign Avatar"
+            {canRender3D
+              ? isFingerspell
+                ? "Interactive 3D Fingerspelling"
+                : "Interactive 3D Sign Avatar"
               : "2D Sign Animation Stage"}
           </h3>
 
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setViewMode("3d")}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
-                viewMode === "3d"
-                  ? "bg-teal-600 text-white shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
+              onClick={handleToggleAlphabetChart}
+              className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+                showAlphabetChart
+                  ? "bg-amber-500 text-white border-amber-600 shadow-2xs"
+                  : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
               }`}
             >
-              3D Avatar
+              A–Z Chart
             </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("2d")}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
-                viewMode === "2d"
-                  ? "bg-teal-600 text-white shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              2D Skeleton
-            </button>
+
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setViewMode("3d")}
+                className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  viewMode === "3d"
+                    ? "bg-teal-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                3D Avatar
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("2d")}
+                className={`px-3 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  viewMode === "2d"
+                    ? "bg-teal-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                2D Skeleton
+              </button>
+            </div>
           </div>
         </div>
 
-        {viewMode === "3d" && !isFingerspell ? (
+        {showAlphabetChart && (
+          <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-amber-900">
+                ISL A–Z Fingerspelling Chart
+              </span>
+              <span className="text-amber-700">
+                {alphaLoading
+                  ? "Loading..."
+                  : alphabetChart.length
+                    ? `${realAlphaCount}/${alphabetChart.length} real MediaPipe`
+                    : ""}
+              </span>
+            </div>
+
+            {alphaError && (
+              <p className="text-xs text-red-600">{alphaError}</p>
+            )}
+
+            {alphabetChart.length > 0 && (
+              <div className="grid grid-cols-7 sm:grid-cols-[repeat(13,minmax(0,1fr))] gap-1">
+                {alphabetChart.map((entry) => {
+                  const selected =
+                    isFingerspell &&
+                    activeItem?.word?.toUpperCase() === entry.letter;
+                  return (
+                    <button
+                      key={entry.letter}
+                      type="button"
+                      onClick={() => handlePickLetter(entry.letter)}
+                      title={`${entry.letter} (${entry.two_handed ? "2-hand" : "1-hand"}): ${entry.hint}`}
+                      className={`py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                        selected
+                          ? "bg-amber-600 text-white border-amber-700 shadow-2xs"
+                          : entry.has_real_landmarks
+                            ? "bg-white text-slate-800 border-amber-300 hover:bg-amber-100"
+                            : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {entry.letter}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {canRender3D ? (
           <>
+            {isFingerspell && (
+              <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    3D fingerspelling for &ldquo;{activeItem.word}&rdquo; (outside the 112-sign vocabulary).
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {letterSegments.map((seg) => {
+                      const isCurrent = activeLetterSeg?.index === seg.index;
+                      return (
+                        <span
+                          key={`${seg.letter}-${seg.index}`}
+                          title={seg.hint || seg.source}
+                          className={`px-1.5 py-0.5 rounded-md border font-semibold transition ${
+                            isCurrent
+                              ? "bg-amber-500 text-white border-amber-600 scale-105 shadow-2xs"
+                              : "bg-white text-amber-800 border-amber-300"
+                          }`}
+                        >
+                          {seg.letter}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+                {activeLetterSeg?.hint && (
+                  <p className="text-[11px] text-amber-800/90">
+                    <span className="font-semibold">{activeLetterSeg.letter}</span>
+                    {activeLetterSeg.two_handed === false ? " (1-hand)" : " (2-hand)"}:{" "}
+                    {activeLetterSeg.hint}
+                  </p>
+                )}
+              </div>
+            )}
+
             <SignAvatar3D
               frames={activeFrames}
-              signLabel={activeItem?.gloss || activeItem?.word || ""}
+              signLabel={
+                isFingerspell
+                  ? `Fingerspell: ${(activeItem?.word || "").toUpperCase()}`
+                  : activeItem?.gloss || activeItem?.word || ""
+              }
               isPlaying={isPlaying}
               speed={speed}
+              onFrameChange={handleFrameChange}
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
