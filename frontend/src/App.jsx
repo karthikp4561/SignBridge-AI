@@ -4,6 +4,7 @@ import {
   BookOpen,
   Camera,
   CheckCircle2,
+  HelpCircle,
   Mic,
   BarChart3,
   Wifi,
@@ -15,13 +16,17 @@ import PracticeCoach from "./components/PracticeCoach";
 import ReviewProgress from "./components/ReviewProgress";
 import LiveTranslator from "./components/LiveTranslator";
 import DailySignCard from "./components/DailySignCard";
+import QuizMode from "./components/QuizMode";
 
 const TABS = [
   { id: "coach", label: "Practice & Learn", icon: BookOpen },
   { id: "translator", label: "Live Translator", icon: Camera },
   { id: "speech", label: "Speech to Sign", icon: Mic },
+  { id: "quiz", label: "Quiz Mode", icon: HelpCircle },
   { id: "progress", label: "Review & Progress", icon: BarChart3 },
 ];
+
+
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("coach");
@@ -80,8 +85,7 @@ export default function App() {
                 <button
                   key={id}
                   onClick={() => setActiveTab(id)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all cursor-pointer ${
-                    active
+className={`flex items-center gap-1.5 px-3 lg:px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all cursor-pointer ${                    active
                       ? "bg-teal-50 text-teal-700 border border-teal-200/70"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
                   }`}
@@ -146,21 +150,26 @@ export default function App() {
         {/* Active Module Container */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 min-h-[460px]">
           {activeTab === "coach" ? (
-            <PracticeCoach
-              initialSign={coachSign}
-              reviewQueue={reviewQueue}
-              onClearQueue={() => setReviewQueue([])}
-            />
-          ) : activeTab === "translator" ? (
-            <LiveTranslator />
-          ) : activeTab === "speech" ? (
-            <SpeechToSign />
-          ) : (
-            <ReviewProgress
-              onPracticeSign={handleLaunchPractice}
-              onStartReviewQueue={handleStartReviewQueue}
-            />
-          )}
+         <PracticeCoach
+           initialSign={coachSign}
+           reviewQueue={reviewQueue}
+           onClearQueue={() => setReviewQueue([])}
+         />
+       ) : activeTab === "translator" ? (
+         <LiveTranslator />
+       ) : activeTab === "speech" ? (
+         <SpeechToSign />
+       ) : activeTab === "quiz" ? (
+         <QuizMode
+           onPracticeSign={handleLaunchPractice}
+           onPracticeMissed={handleStartReviewQueue}
+         />
+       ) : (
+         <ReviewProgress
+           onPracticeSign={handleLaunchPractice}
+           onStartReviewQueue={handleStartReviewQueue}
+         />
+       )}
         </div>
       </main>
     </div>

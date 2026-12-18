@@ -613,6 +613,7 @@ function relaxFingers(fingerConfigs, slerpAlpha = 0.25) {
 export default function SignAvatar3D({
   frames = [],
   signLabel = "",
+  hideLabel = false,
   isPlaying = true,
   speed = 1,
   focusPart = "full",
@@ -654,12 +655,16 @@ export default function SignAvatar3D({
       }
     }
 
-    if (!manualExpr) {
+    if (hideLabel) {
+      setManualExpr(false);
+      setExpression("Neutral");
+      stateRef.current.expression = "Neutral";
+    } else if (!manualExpr) {
       const inferred = inferExpressionFromSign(signLabel);
       setExpression(inferred);
       stateRef.current.expression = inferred;
     }
-  }, [frames, signLabel, manualExpr]);
+  }, [frames, signLabel, manualExpr, hideLabel]);
 
   useEffect(() => {
     stateRef.current.isPlaying = isPlaying;
@@ -1221,11 +1226,15 @@ export default function SignAvatar3D({
       {/* Top Camera Angle Toolbar (Outside Canvas so Avatar is Never Blocked) */}
       <div className="px-3 py-2 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          {signLabel && (
-            <span className="px-2.5 py-0.5 rounded-md bg-teal-600 text-white text-xs font-semibold capitalize">
-              {signLabel}
-            </span>
-          )}
+          {signLabel && !hideLabel ? (
+         <span className="px-2.5 py-0.5 rounded-md bg-teal-600 text-white text-xs font-semibold capitalize">
+           {signLabel}
+         </span>
+       ) : hideLabel ? (
+         <span className="px-2.5 py-0.5 rounded-md bg-purple-600 text-white text-xs font-semibold">
+           Mystery Sign
+         </span>
+       ) : null}
           {PART_BADGES[focusPart] && (
             <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[11px] font-semibold">
               {PART_BADGES[focusPart]}
