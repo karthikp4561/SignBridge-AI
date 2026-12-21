@@ -146,7 +146,7 @@ Open `http://localhost:5173` in your browser.
 ### Sequence Timing & Data Hygiene
 - Multi-letter fingerspelling defaults in `backend/services/isl_fingerspelling.py` use `hold_frames=14` and `transition_frames=5` (for example, `"karthik"` produces `128` frames); single-letter lookups from `/api/alphabet/{letter}` use at least `18` hold frames.
 - `data/` is listed in `.gitignore`, keeping raw archives and model weights out of Git. Fresh clones automatically fall back to parametric A–Z poses unless users run the extractor script or `data/processed/isl_alphabet_landmarks.json` is explicitly tracked (`git add -f data/processed/isl_alphabet_landmarks.json`).
-- **Known Notes:** Dynamic letters `J` and `Z` currently use static end-frames from the image dataset (drop `.mp4`/`.webm` clips in `data/raw/isl_alphabet_videos/` and re-run to upgrade them). Letter `E` selected the `E1` variant in the current extraction. Close two-handed poses (`M`, `N`, `R`) have small wrist gaps (`0.009`–`0.055` shoulder widths) and should be visually spot-checked in `isl_alphabet_previews/` after re-extraction.
+- **Known Notes:** Dynamic letters `J` and `Z` currently use static end-frames from the image dataset (drop `.mp4`/`.webm` clips in `data/raw/isl_alphabet_videos/` and re-run to upgrade them). Letter `E` selected the `E1` variant in the current extraction. Two-handed extraction now enforces 2D 21-joint L/R separation (`--min-sep-mean 0.06`, `--min-sep-max 0.12`) and supports targeted re-extraction via `--letters N,R` (current close-wrist poses `M` and `N` sit at `w2d=0.020` and `0.039` with distinct fingers; `R` sits at `0.449`).
 
 ---
 

@@ -11,8 +11,8 @@ Engines:
   --engine solutions  Fallback using mp.solutions.holistic (available in 0.10.21)
 
 Outputs:
-  - data/processed/isl_alphabet_landmarks.json
-  - data/processed/isl_alphabet_previews/<LETTER>.jpg  (for visual QA)
+- data/processed/isl_alphabet_landmarks.json
+- data/processed/isl_alphabet_previews/<LETTER>.jpg  (for visual QA)
 """
 
 from __future__ import annotations
@@ -159,6 +159,17 @@ def _center_on_shoulders(
     return pose_pts, lh_pts, rh_pts
 
 
+def _hand_separation_metrics(
+    lh_pts: np.ndarray | None,
+    rh_pts: np.ndarray | None,
+) -> tuple[float | None, float | None, float | None]:
+    """Return 2D (wrist_gap, mean_21, max_21) in normalized shoulder-width units."""
+    if lh_pts is None or rh_pts is None:
+        return None, None, None
+    diffs_2d = np.linalg.norm(lh_pts[:, :2] - rh_pts[:, :2], axis=1)
+    return float(diffs_2d[0]), float(np.mean(diffs_2d)), float(np.max(diffs_2d))
+
+
 def _pose_is_clean_frontal(
     raw_pose,
     pose_pts: np.ndarray | None,
@@ -243,6 +254,7 @@ def _pack_landmarks(
         tilt, z_ratio = 0.0, 0.0
 
     pose_pts, lh_pts, rh_pts = _center_on_shoulders(pose_pts, lh_pts, rh_pts)
+    wrist_gap, mean_hand_sep, max_hand_sep = _hand_separation_metrics(lh_pts, rh_pts)
 
     flat = np.zeros(225, dtype=np.float32)
     flat[0:99] = pose_pts.reshape(-1)
@@ -257,8 +269,29 @@ def _pack_landmarks(
         "min_vis": min_vis,
         "lh_spread": lh_spread,
         "rh_spread": rh_spread,
+        "wrist_gap": wrist_gap,
+        "mean_hand_sep": mean_hand_sep,
+        "max_hand_sep": max_hand_sep,
     }
     return flat, has_clean_pose, lh_pts is not None, rh_pts is not None, metrics
+
+
+def _is_collapsed_duplicate(
+    letter: str,
+    has_lh: bool,
+    has_rh: bool,
+    metrics: dict,
+    min_sep_mean: float,
+    min_sep_max: float,
+) -> bool:
+    """Detect when MediaPipe locked both L/R hand crops onto the same physical hand."""
+    if letter in SINGLE_HAND_LETTERS or not (has_lh and has_rh):
+        return False
+    mean_sep = metrics.get("mean_hand_sep")
+    max_sep = metrics.get("max_hand_sep")
+    if mean_sep is None or max_sep is None:
+        return False
+    return mean_sep < min_sep_mean or max_sep < min_sep_max
 
 
 def _score_candidate(
@@ -268,10 +301,16 @@ def _score_candidate(
     has_rh: bool,
     metrics: dict,
     zip_entry: str,
+    min_sep_mean: float = 0.06,
+    min_sep_max: float = 0.12,
 ) -> float:
     expect_two = letter not in SINGLE_HAND_LETTERS
     hand_count = int(has_lh) + int(has_rh)
     if hand_count == 0:
+        return -1.0
+
+    # Reject collapsed duplicate hands on two-handed letters
+    if _is_collapsed_duplicate(letter, has_lh, has_rh, metrics, min_sep_mean, min_sep_max):
         return -1.0
 
     score = 0.0
@@ -305,6 +344,17 @@ def _score_candidate(
         score += 0.5
 
     return score
+
+
+def _parse_letters_arg(raw: str) -> list[str]:
+    if not raw.strip():
+        return list(LETTERS)
+    cleaned = [c for c in raw.upper() if c not in {",", " ", ";"}]
+    invalid = sorted({c for c in cleaned if c not in LETTERS})
+    if invalid:
+        raise ValueError(f"Invalid --letters entries: {invalid}. Use A-Z only (e.g., --letters N,R).")
+    selected = set(cleaned)
+    return [ch for ch in LETTERS if ch in selected]
 
 
 def _index_zip_alphabet(zf: zipfile.ZipFile, e_variant: str) -> dict[str, dict[str, list[str]]]:
@@ -471,7 +521,27 @@ def main():
     parser.add_argument("--per-group", type=int, default=20, help="Images sampled per age/sleeve/variant folder")
     parser.add_argument("--e-variant", choices=["both", "E1", "E2"], default="both")
     parser.add_argument("--engine", choices=["tasks", "solutions"], default="tasks")
+    parser.add_argument(
+        "--letters",
+        default="",
+        help="Optional subset to re-extract and merge into existing JSON (e.g., --letters N,R)",
+    )
+    parser.add_argument(
+        "--min-sep-mean",
+        type=float,
+        default=0.06,
+        help="Min mean 2D L/R landmark gap (shoulder widths) to reject duplicate hands",
+    )
+    parser.add_argument(
+        "--min-sep-max",
+        type=float,
+        default=0.12,
+        help="Min max 2D L/R landmark gap (shoulder widths) to reject duplicate hands",
+    )
     args = parser.parse_args()
+
+    target_letters = _parse_letters_arg(args.letters)
+    is_partial = bool(args.letters.strip())
 
     model_path = Path(args.model)
     if args.engine == "tasks" and not model_path.is_file():
@@ -481,124 +551,188 @@ def main():
             "holistic_landmarker.task --local-dir data/models"
         )
 
-    if args.zip_path:
-        zip_path = Path(args.zip_path)
-    else:
-        zips = sorted(Path(args.zip_dir).glob("*.zip"))
-        if not zips:
-            raise FileNotFoundError(f"No .zip found inside {args.zip_dir}")
-        zip_path = zips[0]
-
     vid_root = Path(args.videos_dir)
     out_path = Path(args.out)
     preview_dir = Path(args.previews_dir)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     preview_dir.mkdir(parents=True, exist_ok=True)
 
-    # Pass 1: Extract videos first (only initializes vid_lm if videos exist)
+    # Preserve untouched letters when --letters is passed
+    extracted: dict[str, dict] = {}
+    if is_partial and out_path.is_file():
+        loaded = json.loads(out_path.read_text(encoding="utf-8"))
+        if not isinstance(loaded, dict):
+            raise ValueError(f"Expected dict JSON in {out_path}, got {type(loaded).__name__}")
+        extracted = loaded
+        print(
+            f"Partial mode: updating {','.join(target_letters)} "
+            f"(loaded {len(extracted)} existing entries from {out_path})",
+            flush=True,
+        )
+
+    # Pass 1: Extract videos first (only for target_letters)
     video_matches = {
-        ch: p for ch in LETTERS if (p := _find_letter_video(vid_root, ch)) is not None
+        ch: p for ch in target_letters if (p := _find_letter_video(vid_root, ch)) is not None
     }
-    extracted: dict[str, dict] = _run_videos(video_matches, args.engine, model_path)
-    if extracted:
+    video_found = _run_videos(video_matches, args.engine, model_path)
+    if video_found:
+        extracted.update(video_found)
         out_path.write_text(json.dumps(extracted), encoding="utf-8")
 
-    # Pass 2: Stream remaining letters directly from the .zip with a single landmarker
-    remaining = [ch for ch in LETTERS if ch not in extracted]
-    print(f"Engine: {args.engine} | Archive: {zip_path.name}", flush=True)
+    # Pass 2: Stream remaining target letters directly from the .zip
+    remaining = [ch for ch in target_letters if ch not in video_found]
+    if remaining:
+        if args.zip_path:
+            zip_path = Path(args.zip_path)
+        else:
+            zips = sorted(Path(args.zip_dir).glob("*.zip"))
+            if not zips:
+                raise FileNotFoundError(f"No .zip found inside {args.zip_dir}")
+            zip_path = zips[0]
 
-    with (
-        zipfile.ZipFile(zip_path, "r") as zf,
-        _create_image_landmarker(args.engine, model_path) as img_lm,
-    ):
-        alpha_index = _index_zip_alphabet(zf, args.e_variant)
-        total_groups = sum(len(v) for v in alpha_index.values())
-        print(f"Indexed {total_groups} English Alphabet subfolders across A-Z.", flush=True)
+        print(
+            f"Engine: {args.engine} | Archive: {zip_path.name} | "
+            f"Targets: {','.join(remaining)} | "
+            f"Min sep: mean>={args.min_sep_mean:.2f}, max>={args.min_sep_max:.2f}",
+            flush=True,
+        )
 
-        for letter in remaining:
-            groups = alpha_index.get(letter, {})
-            if not groups:
-                print(f"[{letter}] not found in archive — will keep parametric fallback", flush=True)
-                continue
+        with (
+            zipfile.ZipFile(zip_path, "r") as zf,
+            _create_image_landmarker(args.engine, model_path) as img_lm,
+        ):
+            alpha_index = _index_zip_alphabet(zf, args.e_variant)
+            total_groups = sum(len(v) for v in alpha_index.values())
+            print(f"Indexed {total_groups} English Alphabet subfolders across A-Z.", flush=True)
 
-            sampled_entries: list[str] = []
-            for group_key in sorted(groups):
-                entries = sorted(groups[group_key])
-                step = max(1, math.ceil(len(entries) / max(1, args.per_group)))
-                sampled_entries.extend(entries[::step][: args.per_group])
-
-            print(f"[{letter}] scanning {len(sampled_entries)} images...", end=" ", flush=True)
-
-            best_score = -1.0
-            best_info = None
-            best_bgr = None
-
-            for entry_name in sampled_entries:
-                try:
-                    raw_bytes = zf.read(entry_name)
-                except Exception:
-                    continue
-                orig_bgr = cv2.imdecode(np.frombuffer(raw_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
-                if orig_bgr is None or orig_bgr.size == 0:
+            for letter in remaining:
+                groups = alpha_index.get(letter, {})
+                if not groups:
+                    print(f"[{letter}] not found in archive — keeping existing/fallback", flush=True)
                     continue
 
-                work_bgr = orig_bgr
-                h, w = work_bgr.shape[:2]
-                if max(w, h) < 256:
-                    scale = 384.0 / max(w, h)
-                    work_bgr = cv2.resize(
-                        work_bgr, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_CUBIC
+                sampled_entries: list[str] = []
+                for group_key in sorted(groups):
+                    entries = sorted(groups[group_key])
+                    step = max(1, math.ceil(len(entries) / max(1, args.per_group)))
+                    sampled_entries.extend(entries[::step][: args.per_group])
+
+                print(f"[{letter}] scanning {len(sampled_entries)} images...", end=" ", flush=True)
+
+                best_score = -1.0
+                best_info = None
+                best_bgr = None
+                skipped_collapsed = 0
+
+                for entry_name in sampled_entries:
+                    try:
+                        raw_bytes = zf.read(entry_name)
+                    except Exception:
+                        continue
+                    orig_bgr = cv2.imdecode(np.frombuffer(raw_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+                    if orig_bgr is None or orig_bgr.size == 0:
+                        continue
+
+                    work_bgr = orig_bgr
+                    h, w = work_bgr.shape[:2]
+                    if max(w, h) < 256:
+                        scale = 384.0 / max(w, h)
+                        work_bgr = cv2.resize(
+                            work_bgr, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_CUBIC
+                        )
+                    padded, pad_meta = _pad_to_square(work_bgr)
+                    ph, pw = padded.shape[:2]
+                    rgb = np.ascontiguousarray(cv2.cvtColor(padded, cv2.COLOR_BGR2RGB))
+
+                    if args.engine == "tasks":
+                        mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                        res = img_lm.detect(mp_img)
+                    else:
+                        res = img_lm.process(rgb)
+
+                    raw_pose, raw_lh, raw_rh = _extract_result_lists(res, args.engine)
+                    flat, has_pose, has_lh, has_rh, metrics = _pack_landmarks(
+                        raw_pose, raw_lh, raw_rh, pw, ph, pad_meta
                     )
-                padded, pad_meta = _pad_to_square(work_bgr)
-                ph, pw = padded.shape[:2]
-                rgb = np.ascontiguousarray(cv2.cvtColor(padded, cv2.COLOR_BGR2RGB))
+                    if _is_collapsed_duplicate(
+                        letter, has_lh, has_rh, metrics, args.min_sep_mean, args.min_sep_max
+                    ):
+                        skipped_collapsed += 1
+                        continue
 
-                if args.engine == "tasks":
-                    mp_img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
-                    res = img_lm.detect(mp_img)
+                    sc = _score_candidate(
+                        letter,
+                        has_pose,
+                        has_lh,
+                        has_rh,
+                        metrics,
+                        entry_name,
+                        min_sep_mean=args.min_sep_mean,
+                        min_sep_max=args.min_sep_max,
+                    )
+                    if sc > best_score:
+                        best_score = sc
+                        short_file = "/".join(entry_name.replace("\\", "/").split("/")[-4:])
+                        best_info = {
+                            "source": "mediapipe_image" if has_pose else "mediapipe_hands_anchored",
+                            "engine": args.engine,
+                            "file": short_file,
+                            "groups_scanned": len(groups),
+                            "samples_tested": len(sampled_entries),
+                            "has_pose": has_pose,
+                            "has_left_hand": has_lh,
+                            "has_right_hand": has_rh,
+                            "tilt": round(metrics["tilt"], 3),
+                            "z_ratio": round(metrics["z_ratio"], 3),
+                            "min_vis": round(metrics["min_vis"], 3),
+                            "wrist_gap": round(metrics["wrist_gap"], 4)
+                            if metrics["wrist_gap"] is not None
+                            else None,
+                            "mean_hand_sep": round(metrics["mean_hand_sep"], 4)
+                            if metrics["mean_hand_sep"] is not None
+                            else None,
+                            "max_hand_sep": round(metrics["max_hand_sep"], 4)
+                            if metrics["max_hand_sep"] is not None
+                            else None,
+                            "frames": [np.round(flat, 5).tolist()],
+                        }
+                        best_bgr = orig_bgr
+
+                if best_info:
+                    extracted[letter] = best_info
+                    if best_bgr is not None:
+                        cv2.imwrite(str(preview_dir / f"{letter}.jpg"), best_bgr)
+                    sep_str = (
+                        f"mean21={best_info['mean_hand_sep']:.3f} "
+                        f"max21={best_info['max_hand_sep']:.3f} "
+                        f"w2d={best_info['wrist_gap']:.3f}"
+                        if best_info["mean_hand_sep"] is not None
+                        else "1-hand"
+                    )
+                    warn = (
+                        " [WARN: 1-hand only]"
+                        if (letter not in SINGLE_HAND_LETTERS)
+                        and not (best_info["has_left_hand"] and best_info["has_right_hand"])
+                        else ""
+                    )
+                    print(
+                        f"{best_info['source']} | pose={best_info['has_pose']} "
+                        f"LH={best_info['has_left_hand']} RH={best_info['has_right_hand']} "
+                        f"{sep_str} collapsed_skip={skipped_collapsed} "
+                        f"tilt={best_info['tilt']:.2f} z={best_info['z_ratio']:.2f} "
+                        f"score={best_score:.2f} | {best_info['file']}{warn}",
+                        flush=True,
+                    )
                 else:
-                    res = img_lm.process(rgb)
+                    msg = (
+                        "no non-collapsed hands detected — keeping existing entry"
+                        if letter in extracted
+                        else "no non-collapsed hands detected — will keep parametric fallback"
+                    )
+                    print(f"{msg} (collapsed_skip={skipped_collapsed})", flush=True)
 
-                raw_pose, raw_lh, raw_rh = _extract_result_lists(res, args.engine)
-                flat, has_pose, has_lh, has_rh, metrics = _pack_landmarks(
-                    raw_pose, raw_lh, raw_rh, pw, ph, pad_meta
-                )
-                sc = _score_candidate(letter, has_pose, has_lh, has_rh, metrics, entry_name)
-                if sc > best_score:
-                    best_score = sc
-                    short_file = "/".join(entry_name.replace("\\", "/").split("/")[-4:])
-                    best_info = {
-                        "source": "mediapipe_image" if has_pose else "mediapipe_hands_anchored",
-                        "engine": args.engine,
-                        "file": short_file,
-                        "groups_scanned": len(groups),
-                        "samples_tested": len(sampled_entries),
-                        "has_pose": has_pose,
-                        "has_left_hand": has_lh,
-                        "has_right_hand": has_rh,
-                        "tilt": round(metrics["tilt"], 3),
-                        "z_ratio": round(metrics["z_ratio"], 3),
-                        "min_vis": round(metrics["min_vis"], 3),
-                        "frames": [np.round(flat, 5).tolist()],
-                    }
-                    best_bgr = orig_bgr
-
-            if best_info:
-                extracted[letter] = best_info
-                if best_bgr is not None:
-                    cv2.imwrite(str(preview_dir / f"{letter}.jpg"), best_bgr)
-                print(
-                    f"{best_info['source']} | pose={best_info['has_pose']} "
-                    f"LH={best_info['has_left_hand']} RH={best_info['has_right_hand']} "
-                    f"tilt={best_info['tilt']:.2f} z={best_info['z_ratio']:.2f} "
-                    f"score={best_score:.2f} | {best_info['file']}",
-                    flush=True,
-                )
-            else:
-                print("no hands detected — will keep parametric fallback", flush=True)
-
-            # Checkpoint after every letter
-            out_path.write_text(json.dumps(extracted), encoding="utf-8")
+                # Checkpoint after every letter
+                out_path.write_text(json.dumps(extracted), encoding="utf-8")
 
     print(f"\nSaved {len(extracted)}/26 real MediaPipe letters to {out_path}")
     print(f"Visual preview images saved to {preview_dir}")
