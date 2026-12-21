@@ -109,3 +109,14 @@ export async function fetchAlphabetLetter(letter) {
   return res.json();
 }
 
+export async function fetchNumeralChart() {
+  const res = await fetch(`${API_BASE}/api/numerals`);
+  if (!res.ok) throw new Error("Failed to load ISL numeral chart");
+  return res.json();
+}
+
+export async function fetchNumeralDigit(digit) {
+  const res = await fetch(`${API_BASE}/api/numerals/${encodeURIComponent(digit)}`);
+  if (!res.ok) throw new Error(`Failed to load landmarks for numeral ${digit}`);
+  return res.json();
+}

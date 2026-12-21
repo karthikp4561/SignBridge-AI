@@ -3,7 +3,7 @@ import re
 import av
 import numpy as np
 from faster_whisper import WhisperModel
-from backend.services.isl_fingerspelling import build_fingerspell_sequence  
+from backend.services.isl_fingerspelling import build_fingerspell_sequence
 
 DATA_DIR = "data/processed"
 
@@ -12,6 +12,34 @@ STOP_WORDS = {
     "a", "an", "the", "is", "are", "am", "was", "were",
     "to", "of", "in", "on", "at", "for", "with", "be",
 }
+
+# Exact multi-word phrases mapped to joined dataset labels (checked before STOP_WORDS)
+PHRASE_ALIASES = {
+    ("good", "afternoon"): "goodafternoon",
+    ("good", "evening"): "goodevening",
+    ("good", "morning"): "goodmorning",
+    ("good", "night"): "goodnight",
+    ("how", "are", "you"): "howareyou",
+    ("thank", "you"): "thankyou",
+    ("train", "station"): "trainstation",
+    ("train", "ticket"): "trainticket",
+}
+
+# Safe single-word aliases for compound/variant labels (replaces loose substring matching)
+WORD_ALIASES = {
+    "big": "biglarge",
+    "large": "biglarge",
+    "small": "smalllittle",
+    "little": "smalllittle",
+    "store": "storeorshop",
+    "shop": "storeorshop",
+    "thanks": "thankyou",
+    "photo": "photograph",
+    "phone": "telephone",
+    "gray": "grey",
+}
+
+_MAX_PHRASE_LEN = max(len(k) for k in PHRASE_ALIASES)
 
 
 def _decode_audio_16k(audio_path: str, sampling_rate: int = 16000) -> np.ndarray:
@@ -66,13 +94,12 @@ class SpeechToSignService:
         return self._whisper
 
     def _match_sign(self, word: str) -> str | None:
-        """Match a word to one of the trained ISL signs."""
+        """Match a word strictly to label_map or an explicit safe alias."""
         if word in self.label_map:
             return word
-        # Simple substring match for compound labels like 'biglarge'
-        for label in self.label_map:
-            if len(word) >= 3 and (word in label or label in word):
-                return label
+        alias = WORD_ALIASES.get(word)
+        if alias and alias in self.label_map:
+            return alias
         return None
 
     def get_sign_landmarks(self, sign_name: str) -> list[list[float]]:
@@ -82,12 +109,37 @@ class SpeechToSignService:
         return sample.tolist()
 
     def text_to_sign_sequence(self, text: str, include_landmarks: bool = False) -> dict:
-        words = re.findall(r"[a-zA-Z]+", text.lower())
+        cleaned = re.sub(r"(?<=\d),(?=\d)", "", text)
+        words = re.findall(r"[a-zA-Z0-9]+", cleaned.lower())
         gloss_items = []
 
-        for word in words:
+        i = 0
+        while i < len(words):
+            # Greedy longest match for multi-word phrases (before dropping stop words)
+            phrase_label = None
+            phrase_len = 0
+            max_span = min(_MAX_PHRASE_LEN, len(words) - i)
+            for span in range(max_span, 1, -1):
+                candidate = PHRASE_ALIASES.get(tuple(words[i : i + span]))
+                if candidate and candidate in self.label_map:
+                    phrase_label = candidate
+                    phrase_len = span
+                    break
+
+            if phrase_label:
+                phrase_text = " ".join(words[i : i + phrase_len])
+                item = {"word": phrase_text, "type": "sign", "gloss": phrase_label}
+                if include_landmarks:
+                    item["landmarks"] = self.get_sign_landmarks(phrase_label)
+                gloss_items.append(item)
+                i += phrase_len
+                continue
+
+            word = words[i]
+            i += 1
             if word in STOP_WORDS:
                 continue
+
             matched = self._match_sign(word)
             if matched:
                 item = {"word": word, "type": "sign", "gloss": matched}

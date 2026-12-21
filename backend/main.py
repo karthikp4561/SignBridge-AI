@@ -24,6 +24,7 @@ from backend.services.speech_to_sign import SpeechToSignService
 from backend.services.isl_fingerspelling import (
     build_fingerspell_sequence,
     get_alphabet_chart,
+    get_numeral_chart,
 )
 from ml.models.architectures import SignTransformer
 from fastapi.responses import Response
@@ -537,6 +538,23 @@ def get_alphabet_letter(letter: str):
     if len(clean) != 1 or not ("a" <= clean <= "z"):
         raise HTTPException(status_code=400, detail="Provide a single letter A-Z.")
     return build_fingerspell_sequence(clean, include_landmarks=True)
+
+@app.get("/api/numerals")
+def get_numerals():
+    chart = get_numeral_chart()
+    return {
+        "numerals": chart,
+        "count": len(chart),
+        "real_count": sum(1 for item in chart if item["has_real_landmarks"]),
+    }
+
+
+@app.get("/api/numerals/{digit}")
+def get_numeral_landmarks(digit: str):
+    d = digit.strip()
+    if len(d) != 1 or d not in "0123456789":
+        raise HTTPException(status_code=400, detail="Expected a single digit 0-9.")
+    return build_fingerspell_sequence(d, include_landmarks=True)
 
 @app.post("/api/translate/predict-frames")
 def predict_sign_frames(payload: PredictFramesRequest):

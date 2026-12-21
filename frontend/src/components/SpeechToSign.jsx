@@ -16,6 +16,8 @@ import {
   audioToSign,
   fetchAlphabetChart,
   fetchAlphabetLetter,
+  fetchNumeralChart,
+  fetchNumeralDigit,
   textToSign,
 } from "../api";
 import SignCanvas from "./SignCanvas";
@@ -25,6 +27,7 @@ const EXAMPLES = [
   "The boy saw a big bird on the boat",
   "Warm weather is alright today",
   "A boy is on the train",
+  "Room B204",
 ];
 
 const SPEECH_LANGS = [
@@ -51,7 +54,9 @@ export default function SpeechToSign() {
   const [speed, setSpeed] = useState(1);
   const [activeLetterIdx, setActiveLetterIdx] = useState(0);
   const [showAlphabetChart, setShowAlphabetChart] = useState(false);
+  const [chartTab, setChartTab] = useState("alpha");
   const [alphabetChart, setAlphabetChart] = useState([]);
+  const [numeralChart, setNumeralChart] = useState([]);
   const [alphaLoading, setAlphaLoading] = useState(false);
   const [alphaError, setAlphaError] = useState("");
 
@@ -348,6 +353,7 @@ export default function SpeechToSign() {
     if (activeItem?.letter_segments?.length) return activeItem.letter_segments;
     return (activeItem?.letters || []).map((l, i) => ({
       letter: l.toUpperCase(),
+      kind: /^\d$/.test(l) ? "numeral" : "letter",
       index: i,
       start_frame: i,
       end_frame: i,
@@ -372,31 +378,57 @@ export default function SpeechToSign() {
     [isFingerspell, letterSegments]
   );
 
-  async function handleToggleAlphabetChart() {
-    const next = !showAlphabetChart;
-    setShowAlphabetChart(next);
-    if (next && alphabetChart.length === 0) {
-      setAlphaLoading(true);
-      setAlphaError("");
-      try {
-        const data = await fetchAlphabetChart();
-        setAlphabetChart(data.letters || []);
-      } catch (err) {
-        setAlphaError(err.message || "Failed to load A–Z alphabet chart.");
-      } finally {
-        setAlphaLoading(false);
-      }
-    }
-  }
+  async function loadChartTab(tab) {
+    if (tab === "alpha" && alphabetChart.length > 0) return;
+    if (tab === "numeral" && numeralChart.length > 0) return;
 
-  async function handlePickLetter(letter) {
     setAlphaLoading(true);
     setAlphaError("");
     try {
-      const seq = await fetchAlphabetLetter(letter);
+      if (tab === "alpha") {
+        const data = await fetchAlphabetChart();
+        setAlphabetChart(data.letters || []);
+      } else {
+        const data = await fetchNumeralChart();
+        setNumeralChart(data.numerals || data.digits || data.letters || []);
+      }
+    } catch (err) {
+      setAlphaError(
+        err.message ||
+          (tab === "alpha"
+            ? "Failed to load A–Z alphabet chart."
+            : "Failed to load 0–9 numeral chart.")
+      );
+    } finally {
+      setAlphaLoading(false);
+    }
+  }
+
+  async function handleToggleAlphabetChart() {
+    const next = !showAlphabetChart;
+    setShowAlphabetChart(next);
+    if (next) {
+      await loadChartTab(chartTab);
+    }
+  }
+
+  async function handleSwitchChartTab(tab) {
+    setChartTab(tab);
+    setAlphaError("");
+    await loadChartTab(tab);
+  }
+
+  async function handlePickSymbol(symbol, kind) {
+    setAlphaLoading(true);
+    setAlphaError("");
+    try {
+      const seq =
+        kind === "numeral"
+          ? await fetchNumeralDigit(symbol)
+          : await fetchAlphabetLetter(symbol);
       setResult({
-        input_text: letter,
-        gloss_sequence: [`FS:${letter}`],
+        input_text: symbol,
+        gloss_sequence: [`FS:${symbol}`],
         items: [seq],
       });
       setActiveIdx(0);
@@ -405,14 +437,21 @@ export default function SpeechToSign() {
       setIsPlaying(true);
       setError("");
     } catch (err) {
-      setAlphaError(err.message || `Failed to load letter ${letter}.`);
+      setAlphaError(
+        err.message ||
+          `Failed to load ${kind === "numeral" ? "numeral" : "letter"} ${symbol}.`
+      );
     } finally {
       setAlphaLoading(false);
     }
   }
 
   const activeLetterSeg = letterSegments[activeLetterIdx] || letterSegments[0] || null;
-  const realAlphaCount = alphabetChart.filter((c) => c.has_real_landmarks).length;
+  const activeChart = chartTab === "numeral" ? numeralChart : alphabetChart;
+  const realSymbolCount = activeChart.filter((c) => c.has_real_landmarks).length;
+  const hasDigits = letterSegments.some((s) => s.kind === "numeral");
+  const hasLetters = letterSegments.some((s) => s.kind !== "numeral");
+  const isPureNumeral = hasDigits && !hasLetters;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -421,7 +460,7 @@ export default function SpeechToSign() {
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Speech &amp; Text to ISL</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Speak live into your microphone, upload audio, or type English to animate 3D ISL signs.
+            Speak live into your microphone, upload audio, or type English (and numbers) to animate 3D ISL signs.
           </p>
         </div>
 
@@ -545,7 +584,7 @@ export default function SpeechToSign() {
             rows={2}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Type an English sentence or speak using Live Mic above..."
+            placeholder="Type an English sentence, room/bus number, or speak using Live Mic above..."
             className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500"
           />
 
@@ -645,7 +684,9 @@ export default function SpeechToSign() {
           <h3 className="text-sm font-semibold text-slate-800">
             {canRender3D
               ? isFingerspell
-                ? "Interactive 3D Fingerspelling"
+                ? isPureNumeral
+                  ? "Interactive 3D ISL Numerals"
+                  : "Interactive 3D Fingerspelling"
                 : "Interactive 3D Sign Avatar"
               : "2D Sign Animation Stage"}
           </h3>
@@ -660,7 +701,7 @@ export default function SpeechToSign() {
                   : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
               }`}
             >
-              A–Z Chart
+              A–Z / 0–9 Chart
             </button>
 
             <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
@@ -691,16 +732,38 @@ export default function SpeechToSign() {
         </div>
 
         {showAlphabetChart && (
-          <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col gap-2">
+          <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-amber-900">
-                ISL A–Z Fingerspelling Chart
-              </span>
+              <div className="flex items-center gap-1 bg-amber-100/80 p-0.5 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchChartTab("alpha")}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                    chartTab === "alpha"
+                      ? "bg-white text-amber-900 shadow-2xs"
+                      : "text-amber-700 hover:text-amber-900"
+                  }`}
+                >
+                  A–Z Letters
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchChartTab("numeral")}
+                  className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                    chartTab === "numeral"
+                      ? "bg-white text-amber-900 shadow-2xs"
+                      : "text-amber-700 hover:text-amber-900"
+                  }`}
+                >
+                  0–9 Numerals
+                </button>
+              </div>
+
               <span className="text-amber-700">
                 {alphaLoading
                   ? "Loading..."
-                  : alphabetChart.length
-                    ? `${realAlphaCount}/${alphabetChart.length} real MediaPipe`
+                  : activeChart.length
+                    ? `${realSymbolCount}/${activeChart.length} real MediaPipe`
                     : ""}
               </span>
             </div>
@@ -709,19 +772,29 @@ export default function SpeechToSign() {
               <p className="text-xs text-red-600">{alphaError}</p>
             )}
 
-            {alphabetChart.length > 0 && (
-              <div className="grid grid-cols-7 sm:grid-cols-[repeat(13,minmax(0,1fr))] gap-1">
-                {alphabetChart.map((entry) => {
+            {activeChart.length > 0 && (
+              <div
+                className={
+                  chartTab === "numeral"
+                    ? "grid grid-cols-5 sm:grid-cols-10 gap-1.5"
+                    : "grid grid-cols-7 sm:grid-cols-[repeat(13,minmax(0,1fr))] gap-1"
+                }
+              >
+                {activeChart.map((entry) => {
                   const selected =
                     isFingerspell &&
                     activeItem?.word?.toUpperCase() === entry.letter;
+                  const entryKind =
+                    entry.kind || (chartTab === "numeral" ? "numeral" : "letter");
                   return (
                     <button
                       key={entry.letter}
                       type="button"
-                      onClick={() => handlePickLetter(entry.letter)}
+                      onClick={() => handlePickSymbol(entry.letter, entryKind)}
                       title={`${entry.letter} (${entry.two_handed ? "2-hand" : "1-hand"}): ${entry.hint}`}
-                      className={`py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      className={`${
+                        chartTab === "numeral" ? "py-1.5" : "py-1"
+                      } rounded-lg text-xs font-semibold border transition cursor-pointer ${
                         selected
                           ? "bg-amber-600 text-white border-amber-700 shadow-2xs"
                           : entry.has_real_landmarks
@@ -744,7 +817,11 @@ export default function SpeechToSign() {
               <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    3D fingerspelling for &ldquo;{activeItem.word}&rdquo; (outside the 112-sign vocabulary).
+                    {isPureNumeral
+                      ? `3D ISL numeral playback for "${activeItem.word}".`
+                      : hasDigits
+                        ? `3D fingerspelling & numerals for "${activeItem.word}" (outside the 112-sign vocabulary).`
+                        : `3D fingerspelling for "${activeItem.word}" (outside the 112-sign vocabulary).`}
                   </span>
                   <div className="flex flex-wrap items-center gap-1">
                     {letterSegments.map((seg) => {
@@ -768,8 +845,12 @@ export default function SpeechToSign() {
                 {activeLetterSeg?.hint && (
                   <p className="text-[11px] text-amber-800/90">
                     <span className="font-semibold">{activeLetterSeg.letter}</span>
-                    {activeLetterSeg.two_handed === false ? " (1-hand)" : " (2-hand)"}:{" "}
-                    {activeLetterSeg.hint}
+                    {activeLetterSeg.kind === "numeral"
+                      ? ` (numeral${typeof activeLetterSeg.two_handed === "boolean" ? `, ${activeLetterSeg.two_handed ? "2-hand" : "1-hand"}` : ""})`
+                      : activeLetterSeg.two_handed === false
+                        ? " (1-hand)"
+                        : " (2-hand)"}
+                    : {activeLetterSeg.hint}
                   </p>
                 )}
               </div>
@@ -779,7 +860,7 @@ export default function SpeechToSign() {
               frames={activeFrames}
               signLabel={
                 isFingerspell
-                  ? `Fingerspell: ${(activeItem?.word || "").toUpperCase()}`
+                  ? `${isPureNumeral ? "Numeral" : "Fingerspell"}: ${(activeItem?.word || "").toUpperCase()}`
                   : activeItem?.gloss || activeItem?.word || ""
               }
               isPlaying={isPlaying}

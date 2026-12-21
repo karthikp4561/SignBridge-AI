@@ -1,9 +1,10 @@
 """
-ISL A-Z fingerspelling sequence builder.
+ISL A-Z fingerspelling and 0-9 numeral sequence builder.
 
 Uses real MediaPipe 225-float landmarks cached in:
-  data/processed/isl_alphabet_landmarks.json
-and automatically falls back to lightweight parametric poses for any missing letter.
+  - data/processed/isl_alphabet_landmarks.json
+  - data/processed/isl_numeral_landmarks.json
+and automatically falls back to lightweight parametric poses for any missing symbol.
 """
 
 from __future__ import annotations
@@ -15,7 +16,9 @@ import numpy as np
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _REAL_ALPHA_PATH = _REPO_ROOT / "data" / "processed" / "isl_alphabet_landmarks.json"
+_REAL_NUMERAL_PATH = _REPO_ROOT / "data" / "processed" / "isl_numeral_landmarks.json"
 _REAL_CACHE: dict = {"mtime": -1.0, "data": {}}
+_NUMERAL_CACHE: dict = {"mtime": -1.0, "data": {}}
 
 ISL_ALPHABET: dict[str, dict] = {
     "a": {"two_handed": True, "hint": "Left hand open, right index touches left thumb tip."},
@@ -46,24 +49,62 @@ ISL_ALPHABET: dict[str, dict] = {
     "z": {"two_handed": True, "hint": "Touch angled right palm/fingertips across open left palm."},
 }
 
+ISL_NUMERALS: dict[str, dict] = {
+    "0": {"two_handed": False, "hint": "Single-handed closed fist / zero shape (right hand)."},
+    "1": {"two_handed": False, "hint": "Raise right index finger; curl the remaining fingers."},
+    "2": {"two_handed": False, "hint": "Raise right index and middle fingers together in a V."},
+    "3": {"two_handed": False, "hint": "Raise three fingers on the right hand."},
+    "4": {"two_handed": False, "hint": "Raise four right fingers with the thumb folded across."},
+    "5": {"two_handed": False, "hint": "Open all five fingers of the right hand facing forward."},
+    "6": {"two_handed": False, "hint": "ISL numeral 6 handshape with the right hand (verify vs preview)."},
+    "7": {"two_handed": False, "hint": "ISL numeral 7 handshape with the right hand (verify vs preview)."},
+    "8": {"two_handed": False, "hint": "ISL numeral 8 handshape with the right hand (verify vs preview)."},
+    "9": {"two_handed": False, "hint": "ISL numeral 9 handshape (9a variant; verify vs preview)."},
+}
 
-def _load_real_cache() -> dict:
+ISL_SYMBOLS: dict[str, dict] = {**ISL_ALPHABET, **ISL_NUMERALS}
+
+_NUMERAL_FALLBACK_CURLS: dict[str, list[float]] = {
+    "0": [0.85, 0.85, 0.85, 0.85, 0.85],
+    "1": [0.85, 0.05, 0.85, 0.85, 0.85],
+    "2": [0.85, 0.05, 0.05, 0.85, 0.85],
+    "3": [0.85, 0.05, 0.05, 0.05, 0.85],
+    "4": [0.85, 0.05, 0.05, 0.05, 0.05],
+    "5": [0.05, 0.05, 0.05, 0.05, 0.05],
+    "6": [0.85, 0.85, 0.85, 0.85, 0.05],
+    "7": [0.05, 0.85, 0.85, 0.85, 0.85],
+    "8": [0.05, 0.05, 0.85, 0.85, 0.85],
+    "9": [0.45, 0.45, 0.85, 0.85, 0.85],
+}
+
+
+def _load_json_cache(path: Path, cache: dict) -> dict:
     """Hot-reload cached MediaPipe landmarks if the JSON file changes on disk."""
-    if not _REAL_ALPHA_PATH.is_file():
+    if not path.is_file():
         return {}
     try:
-        mtime = _REAL_ALPHA_PATH.stat().st_mtime
-        if mtime != _REAL_CACHE["mtime"]:
-            _REAL_CACHE["data"] = json.loads(_REAL_ALPHA_PATH.read_text(encoding="utf-8"))
-            _REAL_CACHE["mtime"] = mtime
+        mtime = path.stat().st_mtime
+        if mtime != cache["mtime"]:
+            cache["data"] = json.loads(path.read_text(encoding="utf-8"))
+            cache["mtime"] = mtime
     except Exception:
         return {}
-    return _REAL_CACHE["data"]
+    return cache["data"]
 
 
-def _get_real_letter_frames(letter: str) -> tuple[list[np.ndarray] | None, str]:
-    cache = _load_real_cache()
-    entry = cache.get(letter.upper())
+def _load_real_cache() -> dict:
+    """Hot-reload cached A-Z MediaPipe landmarks."""
+    return _load_json_cache(_REAL_ALPHA_PATH, _REAL_CACHE)
+
+
+def _load_numeral_cache() -> dict:
+    """Hot-reload cached 0-9 MediaPipe landmarks."""
+    return _load_json_cache(_REAL_NUMERAL_PATH, _NUMERAL_CACHE)
+
+
+def _get_real_symbol_frames(symbol: str) -> tuple[list[np.ndarray] | None, str]:
+    cache = _load_numeral_cache() if symbol.isdigit() else _load_real_cache()
+    entry = cache.get(symbol.upper())
     if not entry or not entry.get("frames"):
         return None, "parametric"
     arrs = [np.asarray(f, dtype=np.float32) for f in entry["frames"] if len(f) >= 225]
@@ -73,10 +114,9 @@ def _get_real_letter_frames(letter: str) -> tuple[list[np.ndarray] | None, str]:
 
 
 def _make_hand_21(wrist: np.ndarray, curls: list[float], side: float = 1.0) -> np.ndarray:
-    """Simple canonical 21-landmark hand for parametric fallback when JSON lacks a letter."""
+    """Simple canonical 21-landmark hand for parametric fallback when JSON lacks a symbol."""
     pts = np.zeros((21, 3), dtype=np.float32)
     pts[0] = wrist
-    # X offsets from thumb to pinky (mirror across left/right)
     x_bases = [0.065 * side, 0.032 * side, 0.0, -0.028 * side, -0.055 * side]
     lengths = [0.10, 0.14, 0.155, 0.14, 0.115]
     start_indices = [1, 5, 9, 13, 17]
@@ -99,7 +139,7 @@ def _make_hand_21(wrist: np.ndarray, curls: list[float], side: float = 1.0) -> n
 def build_letter_frame(letter: str, phase: float = 0.0) -> np.ndarray:
     """Build a fallback 225-float Holistic frame centered on shoulder midpoint (width=1.0)."""
     ch = letter.lower()
-    spec = ISL_ALPHABET.get(ch, {"two_handed": True})
+    spec = ISL_SYMBOLS.get(ch, {"two_handed": True})
     flat = np.zeros(225, dtype=np.float32)
 
     pose = np.zeros((33, 3), dtype=np.float32)
@@ -112,7 +152,12 @@ def build_letter_frame(letter: str, phase: float = 0.0) -> np.ndarray:
 
     bob = 0.015 * float(np.sin(phase * np.pi))
     rh_wrist = np.array([-0.14 if spec["two_handed"] else -0.26, 0.18 + bob, -0.18], dtype=np.float32)
-    rh_curls = [0.25, 0.05, 0.65, 0.80, 0.85] if ch != "c" else [0.35, 0.45, 0.45, 0.45, 0.45]
+    if ch in _NUMERAL_FALLBACK_CURLS:
+        rh_curls = _NUMERAL_FALLBACK_CURLS[ch]
+    elif ch == "c":
+        rh_curls = [0.35, 0.45, 0.45, 0.45, 0.45]
+    else:
+        rh_curls = [0.25, 0.05, 0.65, 0.80, 0.85]
     rh = _make_hand_21(rh_wrist, rh_curls, side=-1.0)
     pose[14] = np.array([-0.64, 0.50, -0.05], dtype=np.float32)
     pose[16] = rh_wrist
@@ -157,34 +202,34 @@ def build_fingerspell_sequence(
     transition_frames: int = 5,
     include_landmarks: bool = True,
 ) -> dict:
-    """Stitch real MediaPipe A-Z frames (parametric fallback if missing) + segment map."""
-    letters = [ch for ch in word.lower() if ch in ISL_ALPHABET]
+    """Stitch real MediaPipe A-Z and 0-9 frames (parametric fallback if missing) + segment map."""
+    symbols = [ch for ch in word.lower() if ch in ISL_SYMBOLS]
     result: dict = {
         "word": word.lower(),
         "type": "fingerspell",
-        "letters": letters,
+        "letters": symbols,
         "letter_segments": [],
     }
-    if not include_landmarks or not letters:
+    if not include_landmarks or not symbols:
         return result
 
     frames: list[np.ndarray] = []
     segments: list[dict] = []
-    effective_hold = max(hold_frames, 18) if len(letters) == 1 else hold_frames
+    effective_hold = max(hold_frames, 18) if len(symbols) == 1 else hold_frames
 
     prev_end_frame: np.ndarray | None = None
-    for idx, ch in enumerate(letters):
-        real_seq, source = _get_real_letter_frames(ch)
+    for idx, ch in enumerate(symbols):
+        real_seq, source = _get_real_symbol_frames(ch)
         if real_seq:
             if len(real_seq) == 1:
-                letter_frames = [real_seq[0].copy() for _ in range(effective_hold)]
+                symbol_frames = [real_seq[0].copy() for _ in range(effective_hold)]
             else:
                 sample_idx = np.linspace(
                     0, len(real_seq) - 1, max(effective_hold, len(real_seq))
                 ).astype(int)
-                letter_frames = [real_seq[i].copy() for i in sample_idx]
+                symbol_frames = [real_seq[i].copy() for i in sample_idx]
         else:
-            letter_frames = [
+            symbol_frames = [
                 build_letter_frame(ch, h_i / max(1, effective_hold - 1))
                 for h_i in range(effective_hold)
             ]
@@ -193,17 +238,18 @@ def build_fingerspell_sequence(
             for t_i in range(1, transition_frames + 1):
                 alpha = t_i / (transition_frames + 1)
                 eased = alpha * alpha * (3.0 - 2.0 * alpha)
-                frames.append(_blend_holistic_frames(prev_end_frame, letter_frames[0], eased))
+                frames.append(_blend_holistic_frames(prev_end_frame, symbol_frames[0], eased))
 
         start_idx = len(frames)
-        frames.extend(letter_frames)
+        frames.extend(symbol_frames)
         end_idx = len(frames) - 1
         prev_end_frame = frames[-1]
 
-        spec = ISL_ALPHABET[ch]
+        spec = ISL_SYMBOLS[ch]
         segments.append(
             {
                 "letter": ch.upper(),
+                "kind": "numeral" if ch.isdigit() else "letter",
                 "index": idx,
                 "start_frame": start_idx,
                 "end_frame": end_idx,
@@ -218,17 +264,16 @@ def build_fingerspell_sequence(
     return result
 
 
-def get_alphabet_chart() -> list[dict]:
-    """Return metadata for A-Z chart UIs (letter, hint, handedness, backing source)."""
-    cache = _load_real_cache()
+def _build_chart(spec_map: dict[str, dict], cache: dict) -> list[dict]:
     chart = []
-    for ch in sorted(ISL_ALPHABET):
-        spec = ISL_ALPHABET[ch]
+    for ch in sorted(spec_map):
+        spec = spec_map[ch]
         entry = cache.get(ch.upper())
         has_real = bool(entry and entry.get("frames"))
         chart.append(
             {
                 "letter": ch.upper(),
+                "kind": "numeral" if ch.isdigit() else "letter",
                 "two_handed": spec["two_handed"],
                 "hint": spec["hint"],
                 "source": entry.get("source", "mediapipe_image") if has_real else "parametric",
@@ -236,3 +281,13 @@ def get_alphabet_chart() -> list[dict]:
             }
         )
     return chart
+
+
+def get_alphabet_chart() -> list[dict]:
+    """Return metadata for A-Z chart UIs (letter, hint, handedness, backing source)."""
+    return _build_chart(ISL_ALPHABET, _load_real_cache())
+
+
+def get_numeral_chart() -> list[dict]:
+    """Return metadata for 0-9 chart UIs (digit, hint, handedness, backing source)."""
+    return _build_chart(ISL_NUMERALS, _load_numeral_cache())
