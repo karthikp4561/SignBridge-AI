@@ -22,6 +22,7 @@ import {
 } from "../api";
 import SignCanvas from "./SignCanvas";
 import SignAvatar3D from "./SignAvatar3D";
+import BlenderAvatar3D from "./BlenderAvatar3D";
 
 const EXAMPLES = [
   "The boy saw a big bird on the boat",
@@ -50,6 +51,7 @@ export default function SpeechToSign() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [viewMode, setViewMode] = useState("3d");
+  const [avatarStyle, setAvatarStyle] = useState("classic");
   const [isPlaying, setIsPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
   const [activeLetterIdx, setActiveLetterIdx] = useState(0);
@@ -676,7 +678,7 @@ export default function SpeechToSign() {
             )}
           </div>
         )}
-      </div>
+      </div>  
 
       {/* Right Column: 3D Avatar / 2D Landmark Animation Stage */}
       <div className="lg:col-span-7 flex flex-col gap-3">
@@ -727,6 +729,32 @@ export default function SpeechToSign() {
               >
                 2D Skeleton
               </button>
+              {viewMode === "3d" && (
+  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+    <button
+      type="button"
+      onClick={() => setAvatarStyle("classic")}
+      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+        avatarStyle === "classic"
+          ? "bg-slate-900 text-white shadow-2xs"
+          : "text-slate-600 hover:text-slate-900"
+      }`}
+    >
+      Classic
+    </button>
+    <button
+      type="button"
+      onClick={() => setAvatarStyle("blender")}
+      className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+        avatarStyle === "blender"
+          ? "bg-slate-900 text-white shadow-2xs"
+          : "text-slate-600 hover:text-slate-900"
+      }`}
+    >
+      Realistic
+    </button>
+  </div>
+)}
             </div>
           </div>
         </div>
@@ -856,17 +884,31 @@ export default function SpeechToSign() {
               </div>
             )}
 
-            <SignAvatar3D
-              frames={activeFrames}
-              signLabel={
-                isFingerspell
-                  ? `${isPureNumeral ? "Numeral" : "Fingerspell"}: ${(activeItem?.word || "").toUpperCase()}`
-                  : activeItem?.gloss || activeItem?.word || ""
-              }
-              isPlaying={isPlaying}
-              speed={speed}
-              onFrameChange={handleFrameChange}
-            />
+            {avatarStyle === "blender" ? (
+  <BlenderAvatar3D
+    frames={activeFrames}
+    signLabel={
+      isFingerspell
+        ? `${isPureNumeral ? "Numeral" : "Fingerspell"}: ${(activeItem?.word || "").toUpperCase()}`
+        : activeItem?.gloss || activeItem?.word || ""
+    }
+    isPlaying={isPlaying}
+    speed={speed}
+    onFrameChange={handleFrameChange}
+  />
+) : (
+  <SignAvatar3D
+    frames={activeFrames}
+    signLabel={
+      isFingerspell
+        ? `${isPureNumeral ? "Numeral" : "Fingerspell"}: ${(activeItem?.word || "").toUpperCase()}`
+        : activeItem?.gloss || activeItem?.word || ""
+    }
+    isPlaying={isPlaying}
+    speed={speed}
+    onFrameChange={handleFrameChange}
+  />
+)}
 
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
               <div className="flex items-center gap-2">
