@@ -620,6 +620,8 @@ export default function SignAvatar3D({
   onFrameChange = null,
 }) {
   const mountRef = useRef(null);
+  const sceneRef = useRef(null);
+  const backGridRef = useRef(null);
   const controlsRef = useRef(null);
   const cameraRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -632,6 +634,7 @@ export default function SignAvatar3D({
   const [expression, setExpression] = useState("Neutral");
   const [manualExpr, setManualExpr] = useState(false);
   const [activePreset, setActivePreset] = useState("front");
+  const [bgMode, setBgMode] = useState("classroom");
   const [fingerBoneCount, setFingerBoneCount] = useState(0);
   const [avatarStatus, setAvatarStatus] = useState("checking");
 
@@ -710,13 +713,19 @@ export default function SignAvatar3D({
     const height = container.clientHeight || 340;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf4f6f9);
+    scene.background = null;
+    sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.05, 30);
     camera.position.set(...CAMERA_PRESETS.front.pos);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
+    renderer.setClearColor(0x000000, 0);
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -746,7 +755,9 @@ export default function SignAvatar3D({
     const backGrid = new THREE.GridHelper(3.2, 16, 0xd1d5db, 0xe5e7eb);
     backGrid.rotation.x = Math.PI / 2;
     backGrid.position.set(0, 0.35, -0.55);
+    backGrid.visible = false;
     scene.add(backGrid);
+    backGridRef.current = backGrid;
 
     let activeModel = null;
     let rigData = null;
@@ -1228,8 +1239,19 @@ export default function SignAvatar3D({
       observer.disconnect();
       controls.dispose();
       renderer.dispose();
+      sceneRef.current = null;
+      backGridRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (sceneRef.current) {
+      sceneRef.current.background = bgMode === "grid" ? new THREE.Color(0xf4f6f9) : null;
+    }
+    if (backGridRef.current) {
+      backGridRef.current.visible = bgMode === "grid";
+    }
+  }, [bgMode]);
 
   function applyCameraPreset(key) {
     const preset = CAMERA_PRESETS[key];
@@ -1294,23 +1316,75 @@ export default function SignAvatar3D({
           >
             <RotateCcw className="w-3 h-3" />
           </button>
+
+          <span className="w-px h-4 bg-slate-200 mx-1" aria-hidden="true" />
+          <div className="flex items-center gap-0.5 bg-slate-200/70 p-0.5 rounded-md">
+            <button
+              type="button"
+              onClick={() => setBgMode("classroom")}
+              className={`px-2 py-0.5 rounded text-[11px] font-medium transition cursor-pointer ${
+                bgMode === "classroom"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Classroom
+            </button>
+            <button
+              type="button"
+              onClick={() => setBgMode("grid")}
+              className={`px-2 py-0.5 rounded text-[11px] font-medium transition cursor-pointer ${
+                bgMode === "grid"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Grid
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Unobstructed 3D WebGL Viewport */}
-      <div className="relative w-full h-[340px] bg-slate-100">
-        <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div
+        className={`relative w-full h-[340px] overflow-hidden ${
+          bgMode === "grid" ? "bg-[#f4f6f9]" : "bg-slate-200"
+        }`}
+      >
+        {bgMode === "classroom" && (
+          <>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-0 pointer-events-none"
+              style={{
+                backgroundImage: "url('/backgrounds/learning-center.jpg')",
+                backgroundSize: "cover",
+                backgroundPosition: "center 40%",
+                filter: "brightness(0.96)",
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 z-0 pointer-events-none bg-gradient-to-b from-slate-900/10 via-slate-900/16 to-slate-900/22"
+            />
+          </>
+        )}
+
+        <div
+          ref={mountRef}
+          className="relative z-10 w-full h-full cursor-grab active:cursor-grabbing"
+        />
 
         {/* Minimal Corner Telemetry Pills */}
-        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 pointer-events-none">
+        <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5 pointer-events-none">
           <span
             ref={fpsBadgeRef}
-            className="px-2 py-0.5 rounded-md bg-white/90 border border-slate-200/80 text-[10px] font-semibold text-slate-700"
+            className="px-2 py-0.5 rounded-md bg-white/80 backdrop-blur-md border border-white/60 shadow-xs text-[10px] font-semibold text-slate-800"
           >
             60 FPS
           </span>
           {avatarStatus === "loaded" && (
-            <span className="px-2 py-0.5 rounded-md bg-white/90 border border-slate-200/80 text-[10px] font-medium text-slate-600">
+            <span className="px-2 py-0.5 rounded-md bg-white/80 backdrop-blur-md border border-white/60 shadow-xs text-[10px] font-medium text-slate-700">
               {fingerBoneCount}/30 Bones
             </span>
           )}
@@ -1319,11 +1393,11 @@ export default function SignAvatar3D({
         <span
           ref={frameBadgeRef}
           style={{ display: "none" }}
-          className="absolute bottom-2.5 right-2.5 bg-white/90 px-2 py-0.5 rounded-md border border-slate-200/80 font-mono text-[10px] text-slate-700 pointer-events-none"
+          className="absolute bottom-2.5 right-2.5 z-20 bg-white/80 backdrop-blur-md px-2 py-0.5 rounded-md border border-white/60 shadow-xs font-mono text-[10px] text-slate-800 pointer-events-none"
         />
 
         {avatarStatus === "missing" && (
-          <div className="absolute inset-0 flex items-center justify-center p-6">
+          <div className="absolute inset-0 z-20 flex items-center justify-center p-6">
             <div className="max-w-md p-5 rounded-2xl bg-white/95 backdrop-blur-xs border border-slate-200 shadow-lg text-center flex flex-col items-center gap-3">
               <h4 className="text-sm font-semibold text-slate-900">
                 Load Your Rigged 3D Character (.fbx or .glb)

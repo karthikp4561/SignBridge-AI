@@ -971,6 +971,7 @@ export default function BlenderAvatar3D({
 }) {
   const [view, setView] = useState("front");
   const [zSign, setZSign] = useState(-1);
+  const [bgMode, setBgMode] = useState("classroom");
   const [framing, setFraming] = useState({
     target: [0, 1.25, 0],
     frontPos: [0, 1.25, 1.8],
@@ -990,51 +991,120 @@ export default function BlenderAvatar3D({
     return [fx, fy, fz];
   }, [framing, view]);
 
-  return (
-    <div className="relative w-full h-[380px] rounded-2xl overflow-hidden border border-slate-200 bg-gradient-to-b from-slate-100 via-slate-50 to-slate-200/70">
-      <ModelErrorBoundary modelUrl={modelUrl} resetKey={modelUrl}>
-        <Canvas dpr={[1, 2]} camera={{ fov: 35, near: 0.05, far: 1000, position: cameraPos }}>
-          <hemisphereLight args={["#f8fafc", "#cbd5e1", 0.95]} />
-          <directionalLight position={[1.8, 3.2, 2.8]} intensity={1.35} />
-          <directionalLight position={[-2.0, 1.6, 1.2]} intensity={0.45} />
-          <directionalLight position={[0, 2.0, -2.5]} intensity={0.55} />
+  const gridSize = Math.max(framing.dist * 2.4, 3.2);
+  const gridZ = framing.target[2] - Math.max(framing.dist * 0.45, 0.55);
 
-          <Suspense fallback={null}>
-            {isFbx ? (
-              <FbxSignerModel
-                modelUrl={modelUrl}
-                frames={frames}
-                isPlaying={isPlaying}
-                speed={speed}
-                zSign={zSign}
-                onFrameChange={onFrameChange}
-                onFramingReady={setFraming}
-                onRigInfo={setRigInfo}
-              />
-            ) : (
-              <GltfSignerModel
-                modelUrl={modelUrl}
-                frames={frames}
-                isPlaying={isPlaying}
-                speed={speed}
-                zSign={zSign}
-                onFrameChange={onFrameChange}
-                onFramingReady={setFraming}
-                onRigInfo={setRigInfo}
+  return (
+    <div
+      className={`relative w-full h-[380px] rounded-2xl overflow-hidden border border-slate-200 ${
+        bgMode === "grid"
+          ? "bg-gradient-to-b from-slate-100 via-slate-50 to-slate-200/70"
+          : "bg-slate-200"
+      }`}
+    >
+      {bgMode === "classroom" && (
+        <>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 z-0 pointer-events-none"
+            style={{
+              backgroundImage: "url('/backgrounds/learning-center.jpg')",
+              backgroundSize: "cover",
+              backgroundPosition: "center 40%",
+              filter: "brightness(0.96)",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 z-0 pointer-events-none bg-gradient-to-b from-slate-900/10 via-slate-900/16 to-slate-900/22"
+          />
+        </>
+      )}
+
+      <div className="relative z-10 w-full h-full">
+        <ModelErrorBoundary modelUrl={modelUrl} resetKey={modelUrl}>
+          <Canvas
+            dpr={[1, 2]}
+            gl={{ alpha: true, antialias: true }}
+            camera={{ fov: 35, near: 0.05, far: 1000, position: cameraPos }}
+            onCreated={({ gl, scene }) => {
+              gl.setClearColor(0x000000, 0);
+              scene.background = null;
+            }}
+          >
+            <hemisphereLight args={["#f8fafc", "#cbd5e1", 0.95]} />
+            <directionalLight position={[1.8, 3.2, 2.8]} intensity={1.35} />
+            <directionalLight position={[-2.0, 1.6, 1.2]} intensity={0.45} />
+            <directionalLight position={[0, 2.0, -2.5]} intensity={0.55} />
+
+            {bgMode === "grid" && (
+              <gridHelper
+                args={[gridSize, 16, "#cbd5e1", "#e2e8f0"]}
+                rotation={[Math.PI / 2, 0, 0]}
+                position={[framing.target[0], framing.target[1], gridZ]}
               />
             )}
-          </Suspense>
 
-          <CameraRig
-            target={framing.target}
-            position={cameraPos}
-            dist={framing.dist}
-            presetKey={view}
-          />
-        </Canvas>
-      </ModelErrorBoundary>
+            <Suspense fallback={null}>
+              {isFbx ? (
+                <FbxSignerModel
+                  modelUrl={modelUrl}
+                  frames={frames}
+                  isPlaying={isPlaying}
+                  speed={speed}
+                  zSign={zSign}
+                  onFrameChange={onFrameChange}
+                  onFramingReady={setFraming}
+                  onRigInfo={setRigInfo}
+                />
+              ) : (
+                <GltfSignerModel
+                  modelUrl={modelUrl}
+                  frames={frames}
+                  isPlaying={isPlaying}
+                  speed={speed}
+                  zSign={zSign}
+                  onFrameChange={onFrameChange}
+                  onFramingReady={setFraming}
+                  onRigInfo={setRigInfo}
+                />
+              )}
+            </Suspense>
 
-      <div className="absolute top-3 right-3 flex items-center gap-1 bg-white/85 backdrop-blur-xs p-1 rounded-xl border border-slate-200/80">
+            <CameraRig
+              target={framing.target}
+              position={cameraPos}
+              dist={framing.dist}
+              presetKey={view}
+            />
+          </Canvas>
+        </ModelErrorBoundary>
+      </div>
+
+      <div className="absolute top-3 right-3 z-20 flex flex-wrap items-center gap-1 bg-white/80 backdrop-blur-md p-1 rounded-xl border border-white/60 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setBgMode("classroom")}
+          className={`px-2 py-1 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+            bgMode === "classroom"
+              ? "bg-slate-900 text-white"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          Classroom
+        </button>
+        <button
+          type="button"
+          onClick={() => setBgMode("grid")}
+          className={`px-2 py-1 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+            bgMode === "grid"
+              ? "bg-slate-900 text-white"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          Grid
+        </button>
+        <span className="w-px h-4 bg-slate-300/80 mx-0.5" aria-hidden="true" />
         <button
           type="button"
           onClick={() => setView("front")}
@@ -1068,13 +1138,13 @@ export default function BlenderAvatar3D({
       </div>
 
       {!hideLabel && signLabel && (
-        <div className="absolute bottom-3 left-3 px-3 py-1 rounded-xl bg-slate-900/75 text-white text-xs font-semibold backdrop-blur-xs">
+        <div className="absolute bottom-3 left-3 z-20 px-3 py-1 rounded-xl bg-slate-900/75 text-white text-xs font-semibold backdrop-blur-md border border-white/10 shadow-xs">
           {signLabel}
         </div>
       )}
 
       {rigInfo && rigInfo.matchedCount === 0 && (
-        <div className="absolute top-3 left-3 max-w-[260px] px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-900">
+        <div className="absolute top-3 left-3 z-20 max-w-[260px] px-2.5 py-1.5 rounded-xl bg-amber-50/90 backdrop-blur-md border border-amber-300 text-[11px] text-amber-900 shadow-xs">
           No arm/hand bone names matched ({rigInfo.totalBones} bones found). Check the browser console for bone names.
         </div>
       )}
