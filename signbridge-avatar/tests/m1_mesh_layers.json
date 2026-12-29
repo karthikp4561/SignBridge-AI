@@ -1,0 +1,63 @@
+{
+  "human-muscle-rig.female": {
+    "vertices": 106512,
+    "polygons": 206985,
+    "polygons_by_material": {
+      "muscles": 136312,
+      "bones": 53239,
+      "connective": 13824,
+      "shell": 3610
+    },
+    "uv_layers": [
+      "UVMap"
+    ],
+    "color_attributes": [],
+    "attributes": [
+      "position",
+      ".select_vert",
+      ".edge_verts",
+      "sharp_edge",
+      "material_index",
+      ".select_poly",
+      "sharp_face",
+      ".corner_vert",
+      ".corner_edge",
+      "custom_normal",
+      "UVMap"
+    ],
+    "vertex_groups_count": 118,
+    "dimensions_m": [
+      0.8032,
+      1.4606,
+      0.3825
+    ]
+  },
+  "Icosphere": {
+    "vertices": 42,
+    "polygons": 80,
+    "polygons_by_material": {
+      "NONE": 80
+    },
+    "uv_layers": [
+      "UVMap"
+    ],
+    "color_attributes": [],
+    "attributes": [
+      "position",
+      ".select_vert",
+      ".edge_verts",
+      ".select_edge",
+      ".select_poly",
+      "sharp_face",
+      ".corner_vert",
+      ".corner_edge",
+      "UVMap"
+    ],
+    "vertex_groups_count": 0,
+    "dimensions_m": [
+      1.9021,
+      2.0,
+      2.0
+    ]
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "source_blend": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_m1_raw.blend",
+  "output_blend": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_anatomy.blend",
+  "blender_version": "4.5.18 LTS",
+  "removed_helpers": [
+    "Icosphere"
+  ],
+  "original_material_slots": [
+    "muscles",
+    "bones",
+    "connective",
+    "shell"
+  ],
+  "armature_name": "Armature",
+  "armature_bone_count": 118,
+  "empty_placeholder_collections": [
+    "ANATOMY_FAT",
+    "AVATAR_FACE"
+  ],
+  "layers": {
+    "HMR_Shell_Head": {
+      "material": "shell",
+      "collection": "AVATAR_SKIN",
+      "default_visible": true,
+      "vertices": 1807,
+      "triangles": 3610,
+      "vertex_groups": 118,
+      "uv_layers": [
+        "UVMap"
+      ],
+      "armature_modifiers": [
+        "Armature"
+      ],
+      "parent": "Armature"
+    },
+    "HMR_Muscles": {
+      "material": "muscles",
+      "collection": "ANATOMY_MUSCLES",
+      "default_visible": false,
+      "vertices": 70596,
+      "triangles": 136312,
+      "vertex_groups": 118,
+      "uv_layers": [
+        "UVMap"
+      ],
+      "armature_modifiers": [
+        "Armature"
+      ],
+      "parent": "Armature"
+    },
+    "HMR_Bones": {
+      "material": "bones",
+      "collection": "ANATOMY_BONES",
+      "default_visible": false,
+      "vertices": 26854,
+      "triangles": 53239,
+      "vertex_groups": 118,
+      "uv_layers": [
+        "UVMap"
+      ],
+      "armature_modifiers": [
+        "Armature"
+      ],
+      "parent": "Armature"
+    },
+    "HMR_Connective": {
+      "material": "connective",
+      "collection": "ANATOMY_CONNECTIVE",
+      "default_visible": false,
+      "vertices": 7255,
+      "triangles": 13824,
+      "vertex_groups": 118,
+      "uv_layers": [
+        "UVMap"
+      ],
+      "armature_modifiers": [
+        "Armature"
+      ],
+      "parent": "Armature"
+    }
+  }
+}

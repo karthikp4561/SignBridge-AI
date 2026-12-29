@@ -1,0 +1,548 @@
+{
+  "source_blend": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_anatomy.blend",
+  "output_blend": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_rig.blend",
+  "skeleton_json": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\exports\\metadata\\skeleton.json",
+  "blender_version": "4.5.18 LTS",
+  "checks": {
+    "single_armature_only": true,
+    "bone_count": 118,
+    "all_bones_deform": true,
+    "missing_arm_bones": {},
+    "finger_bones_present": 30,
+    "finger_bones_expected": 30,
+    "missing_finger_bones": [],
+    "asymmetric_lr_pairs": {
+      "only_right": [],
+      "only_left": []
+    },
+    "has_forearm_twist_radius_lr": true,
+    "has_two_joint_shoulder_lr": true,
+    "has_facial_bones_or_morphs": false,
+    "upper_body_joint_rules_names": [
+      "arm_lift",
+      "arm_turn",
+      "blade_forward",
+      "blade_shrug",
+      "blade_up",
+      "fingers_back",
+      "fist",
+      "hamstrings",
+      "neck_turn",
+      "shoulder_shrug",
+      "triceps",
+      "wrist"
+    ],
+    "skin_layer_has_hands_and_body": false
+  },
+  "layer_dimensions_m": {
+    "HMR_Bones": [
+      0.6181,
+      0.2352,
+      1.5788
+    ],
+    "HMR_Connective": [
+      0.5127,
+      0.2042,
+      1.3874
+    ],
+    "HMR_Muscles": [
+      0.608,
+      0.2238,
+      1.4594
+    ],
+    "HMR_Shell_Head": [
+      0.1586,
+      0.2303,
+      0.2021
+    ]
+  },
+  "finger_hierarchy": {
+    "left": {
+      "thumb": {
+        "bones": [
+          "thumb_01_l",
+          "thumb_02_l",
+          "thumb_03_l"
+        ],
+        "parent_of_01": "hand_l",
+        "lengths_m": {
+          "thumb_01_l": 0.04053,
+          "thumb_02_l": 0.02801,
+          "thumb_03_l": 0.02801
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_l",
+          "shoulder_l",
+          "acromion_l",
+          "scapula_l",
+          "upper_arm_l",
+          "forearm_l",
+          "radius_l",
+          "hand_l",
+          "thumb_01_l",
+          "thumb_02_l",
+          "thumb_03_l"
+        ]
+      },
+      "index": {
+        "bones": [
+          "index_01_l",
+          "index_02_l",
+          "index_03_l"
+        ],
+        "parent_of_01": "hand_l",
+        "lengths_m": {
+          "index_01_l": 0.03619,
+          "index_02_l": 0.02144,
+          "index_03_l": 0.02144
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_l",
+          "shoulder_l",
+          "acromion_l",
+          "scapula_l",
+          "upper_arm_l",
+          "forearm_l",
+          "radius_l",
+          "hand_l",
+          "index_01_l",
+          "index_02_l",
+          "index_03_l"
+        ]
+      },
+      "middle": {
+        "bones": [
+          "middle_01_l",
+          "middle_02_l",
+          "middle_03_l"
+        ],
+        "parent_of_01": "hand_l",
+        "lengths_m": {
+          "middle_01_l": 0.04094,
+          "middle_02_l": 0.02628,
+          "middle_03_l": 0.02628
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_l",
+          "shoulder_l",
+          "acromion_l",
+          "scapula_l",
+          "upper_arm_l",
+          "forearm_l",
+          "radius_l",
+          "hand_l",
+          "middle_01_l",
+          "middle_02_l",
+          "middle_03_l"
+        ]
+      },
+      "ring": {
+        "bones": [
+          "ring_01_l",
+          "ring_02_l",
+          "ring_03_l"
+        ],
+        "parent_of_01": "hand_l",
+        "lengths_m": {
+          "ring_01_l": 0.03839,
+          "ring_02_l": 0.02595,
+          "ring_03_l": 0.02595
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_l",
+          "shoulder_l",
+          "acromion_l",
+          "scapula_l",
+          "upper_arm_l",
+          "forearm_l",
+          "radius_l",
+          "hand_l",
+          "ring_01_l",
+          "ring_02_l",
+          "ring_03_l"
+        ]
+      },
+      "little": {
+        "bones": [
+          "little_01_l",
+          "little_02_l",
+          "little_03_l"
+        ],
+        "parent_of_01": "hand_l",
+        "lengths_m": {
+          "little_01_l": 0.03153,
+          "little_02_l": 0.01916,
+          "little_03_l": 0.01916
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_l",
+          "shoulder_l",
+          "acromion_l",
+          "scapula_l",
+          "upper_arm_l",
+          "forearm_l",
+          "radius_l",
+          "hand_l",
+          "little_01_l",
+          "little_02_l",
+          "little_03_l"
+        ]
+      }
+    },
+    "right": {
+      "thumb": {
+        "bones": [
+          "thumb_01_r",
+          "thumb_02_r",
+          "thumb_03_r"
+        ],
+        "parent_of_01": "hand_r",
+        "lengths_m": {
+          "thumb_01_r": 0.04053,
+          "thumb_02_r": 0.02801,
+          "thumb_03_r": 0.02801
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_r",
+          "shoulder_r",
+          "acromion_r",
+          "scapula_r",
+          "upper_arm_r",
+          "forearm_r",
+          "radius_r",
+          "hand_r",
+          "thumb_01_r",
+          "thumb_02_r",
+          "thumb_03_r"
+        ]
+      },
+      "index": {
+        "bones": [
+          "index_01_r",
+          "index_02_r",
+          "index_03_r"
+        ],
+        "parent_of_01": "hand_r",
+        "lengths_m": {
+          "index_01_r": 0.03619,
+          "index_02_r": 0.02144,
+          "index_03_r": 0.02144
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_r",
+          "shoulder_r",
+          "acromion_r",
+          "scapula_r",
+          "upper_arm_r",
+          "forearm_r",
+          "radius_r",
+          "hand_r",
+          "index_01_r",
+          "index_02_r",
+          "index_03_r"
+        ]
+      },
+      "middle": {
+        "bones": [
+          "middle_01_r",
+          "middle_02_r",
+          "middle_03_r"
+        ],
+        "parent_of_01": "hand_r",
+        "lengths_m": {
+          "middle_01_r": 0.04094,
+          "middle_02_r": 0.02628,
+          "middle_03_r": 0.02628
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_r",
+          "shoulder_r",
+          "acromion_r",
+          "scapula_r",
+          "upper_arm_r",
+          "forearm_r",
+          "radius_r",
+          "hand_r",
+          "middle_01_r",
+          "middle_02_r",
+          "middle_03_r"
+        ]
+      },
+      "ring": {
+        "bones": [
+          "ring_01_r",
+          "ring_02_r",
+          "ring_03_r"
+        ],
+        "parent_of_01": "hand_r",
+        "lengths_m": {
+          "ring_01_r": 0.03839,
+          "ring_02_r": 0.02595,
+          "ring_03_r": 0.02595
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_r",
+          "shoulder_r",
+          "acromion_r",
+          "scapula_r",
+          "upper_arm_r",
+          "forearm_r",
+          "radius_r",
+          "hand_r",
+          "ring_01_r",
+          "ring_02_r",
+          "ring_03_r"
+        ]
+      },
+      "little": {
+        "bones": [
+          "little_01_r",
+          "little_02_r",
+          "little_03_r"
+        ],
+        "parent_of_01": "hand_r",
+        "lengths_m": {
+          "little_01_r": 0.03153,
+          "little_02_r": 0.01916,
+          "little_03_r": 0.01916
+        },
+        "chain_to_root": [
+          "root",
+          "pelvis",
+          "spine_01",
+          "spine_02",
+          "spine_03",
+          "spine_04",
+          "spine_05",
+          "girdle_r",
+          "shoulder_r",
+          "acromion_r",
+          "scapula_r",
+          "upper_arm_r",
+          "forearm_r",
+          "radius_r",
+          "hand_r",
+          "little_01_r",
+          "little_02_r",
+          "little_03_r"
+        ]
+      }
+    }
+  },
+  "weight_coverage_by_layer": {
+    "HMR_Bones": {
+      "total_vertices": 26854,
+      "arm_and_finger_bones_with_weights": 42,
+      "finger_bones_with_weights": 30,
+      "min_max_finger_verts": [
+        22,
+        84
+      ],
+      "weighted_counts": {
+        "scapula_r": 357,
+        "scapula_l": 357,
+        "clavicle_r": 96,
+        "clavicle_l": 96,
+        "upper_arm_r": 315,
+        "upper_arm_l": 315,
+        "radius_r": 134,
+        "radius_l": 134,
+        "forearm_r": 135,
+        "forearm_l": 135,
+        "hand_r": 668,
+        "thumb_01_r": 84,
+        "thumb_02_r": 49,
+        "index_01_r": 62,
+        "middle_01_r": 72,
+        "ring_01_r": 61,
+        "little_01_r": 45,
+        "index_02_r": 30,
+        "middle_02_r": 39,
+        "ring_02_r": 35,
+        "little_02_r": 24,
+        "thumb_03_r": 28,
+        "index_03_r": 22,
+        "middle_03_r": 22,
+        "ring_03_r": 22,
+        "little_03_r": 22,
+        "hand_l": 668,
+        "thumb_01_l": 84,
+        "thumb_02_l": 49,
+        "index_01_l": 62,
+        "middle_01_l": 72,
+        "ring_01_l": 61,
+        "little_01_l": 45,
+        "index_02_l": 30,
+        "middle_02_l": 39,
+        "ring_02_l": 35,
+        "little_02_l": 24,
+        "thumb_03_l": 28,
+        "index_03_l": 22,
+        "middle_03_l": 22,
+        "ring_03_l": 22,
+        "little_03_l": 22
+      }
+    },
+    "HMR_Connective": {
+      "total_vertices": 7255,
+      "arm_and_finger_bones_with_weights": 14,
+      "finger_bones_with_weights": 6,
+      "min_max_finger_verts": [
+        15,
+        89
+      ],
+      "weighted_counts": {
+        "scapula_r": 113,
+        "scapula_l": 113,
+        "hand_r": 89,
+        "thumb_01_r": 89,
+        "radius_r": 89,
+        "thumb_02_r": 72,
+        "little_01_r": 15,
+        "forearm_r": 1,
+        "hand_l": 89,
+        "thumb_01_l": 89,
+        "radius_l": 89,
+        "thumb_02_l": 72,
+        "little_01_l": 15,
+        "forearm_l": 1
+      }
+    },
+    "HMR_Muscles": {
+      "total_vertices": 70596,
+      "arm_and_finger_bones_with_weights": 44,
+      "finger_bones_with_weights": 30,
+      "min_max_finger_verts": [
+        14,
+        1533
+      ],
+      "weighted_counts": {
+        "upper_arm_r": 2341,
+        "scapula_r": 3855,
+        "upper_arm_l": 2341,
+        "scapula_l": 3855,
+        "clavicle_r": 972,
+        "clavicle_l": 972,
+        "shoulder_r": 9,
+        "shoulder_l": 9,
+        "forearm_r": 1355,
+        "radius_r": 1782,
+        "forearm_l": 1355,
+        "radius_l": 1782,
+        "hand_r": 2170,
+        "thumb_01_r": 1533,
+        "hand_l": 2170,
+        "thumb_01_l": 1533,
+        "thumb_02_r": 721,
+        "thumb_02_l": 721,
+        "index_01_r": 416,
+        "middle_01_r": 496,
+        "ring_01_r": 653,
+        "little_01_r": 555,
+        "index_01_l": 416,
+        "middle_01_l": 496,
+        "ring_01_l": 653,
+        "little_01_l": 555,
+        "index_02_r": 77,
+        "index_03_r": 42,
+        "middle_02_r": 50,
+        "middle_03_r": 14,
+        "ring_02_r": 48,
+        "ring_03_r": 15,
+        "little_02_r": 60,
+        "little_03_r": 17,
+        "index_02_l": 77,
+        "index_03_l": 42,
+        "middle_02_l": 50,
+        "middle_03_l": 14,
+        "ring_02_l": 48,
+        "ring_03_l": 15,
+        "little_02_l": 60,
+        "little_03_l": 17,
+        "thumb_03_r": 26,
+        "thumb_03_l": 26
+      }
+    },
+    "HMR_Shell_Head": {
+      "total_vertices": 1807,
+      "arm_and_finger_bones_with_weights": 2,
+      "finger_bones_with_weights": 0,
+      "min_max_finger_verts": [
+        0,
+        0
+      ],
+      "weighted_counts": {
+        "scapula_r": 117,
+        "scapula_l": 117
+      }
+    }
+  },
+  "m3_notes": [
+    "Single 118-bone armature preserved unmodified; no incompatible second armature introduced.",
+    "HMR_Shell_Head covers only the smooth head (3,610 tris); hand/body weights reside on HMR_Muscles/HMR_Bones/HMR_Connective until full-body skin is attached.",
+    "Inspect meta['joints'] DOF limits for thumb opposition, finger spreading, and palm cupping before creating M4 keyframes."
+  ]
+}

@@ -1,0 +1,933 @@
+{
+  "source_glb": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\assets\\source\\human-muscle-rig\\female-1.2.0\\human-muscle-rig-female-1.2.0\\human-muscle-rig.female.glb",
+  "source_size_mb": 8.05,
+  "blender_version": "4.5.18 LTS",
+  "summary": {
+    "total_mesh_objects": 2,
+    "total_armatures": 1,
+    "total_bones": 118,
+    "total_deform_bones": 118,
+    "total_vertices": 106554,
+    "total_triangles": 207065,
+    "total_materials": 4,
+    "total_images": 1,
+    "total_actions": 8,
+    "meshes_with_shape_keys": 0,
+    "category_guess_counts": {
+      "unclassified": 1,
+      "muscle": 1
+    }
+  },
+  "signing_readiness_checks": {
+    "finger_related_bones_count": 34,
+    "finger_related_bones": [
+      "index_01_r",
+      "index_02_r",
+      "index_03_r",
+      "middle_01_r",
+      "middle_02_r",
+      "middle_03_r",
+      "ring_01_r",
+      "ring_02_r",
+      "ring_03_r",
+      "little_01_r",
+      "little_02_r",
+      "little_03_r",
+      "thumb_01_r",
+      "thumb_02_r",
+      "thumb_03_r",
+      "pectoral_middle_r",
+      "trapezius_middle_r",
+      "index_01_l",
+      "index_02_l",
+      "index_03_l",
+      "middle_01_l",
+      "middle_02_l",
+      "middle_03_l",
+      "ring_01_l",
+      "ring_02_l",
+      "ring_03_l",
+      "little_01_l",
+      "little_02_l",
+      "little_03_l",
+      "thumb_01_l",
+      "thumb_02_l",
+      "thumb_03_l",
+      "pectoral_middle_l",
+      "trapezius_middle_l"
+    ],
+    "arm_shoulder_wrist_bones": [
+      "shoulder_r",
+      "acromion_r",
+      "scapula_r",
+      "upper_arm_r",
+      "forearm_r",
+      "radius_r",
+      "hand_r",
+      "radius_ease1_r",
+      "radius_ease2_r",
+      "forearm_ease1_r",
+      "upper_arm_ease1_r",
+      "upper_arm_ease2_r",
+      "clavicle_r",
+      "trapezius_clavicle_r",
+      "shoulder_l",
+      "acromion_l",
+      "scapula_l",
+      "upper_arm_l",
+      "forearm_l",
+      "radius_l",
+      "hand_l",
+      "radius_ease1_l",
+      "radius_ease2_l",
+      "forearm_ease1_l",
+      "upper_arm_ease1_l",
+      "upper_arm_ease2_l",
+      "clavicle_l",
+      "trapezius_clavicle_l"
+    ],
+    "head_neck_face_bones": [
+      "neck_01",
+      "neck_02",
+      "head"
+    ],
+    "shape_keys_by_mesh": {}
+  },
+  "note_on_206_bones": "Category guesses are heuristic name checks; inspect meshes and armatures directly before reporting any anatomical bone count vs. 206.",
+  "actions": [
+    {
+      "name": "chin_up",
+      "frame_range": [
+        0.0,
+        132.0
+      ]
+    },
+    {
+      "name": "crunch",
+      "frame_range": [
+        0.0,
+        76.8
+      ]
+    },
+    {
+      "name": "handstand_push_up",
+      "frame_range": [
+        0.0,
+        100.8
+      ]
+    },
+    {
+      "name": "jumping_jack",
+      "frame_range": [
+        0.0,
+        24.0
+      ]
+    },
+    {
+      "name": "pike_push_up",
+      "frame_range": [
+        0.0,
+        91.2
+      ]
+    },
+    {
+      "name": "push_up",
+      "frame_range": [
+        0.0,
+        79.2
+      ]
+    },
+    {
+      "name": "side_bend",
+      "frame_range": [
+        0.0,
+        201.6
+      ]
+    },
+    {
+      "name": "squat",
+      "frame_range": [
+        0.0,
+        91.2
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "bones",
+      "use_nodes": true
+    },
+    {
+      "name": "connective",
+      "use_nodes": true
+    },
+    {
+      "name": "muscles",
+      "use_nodes": true
+    },
+    {
+      "name": "shell",
+      "use_nodes": true
+    }
+  ],
+  "images": [
+    {
+      "name": "palette",
+      "size": [
+        2048,
+        8
+      ],
+      "packed": true
+    }
+  ],
+  "armatures": [
+    {
+      "name": "Armature",
+      "bone_count": 118,
+      "deform_bone_count": 118,
+      "bones": [
+        {
+          "name": "root",
+          "parent": null,
+          "use_deform": true,
+          "length": 0.79306
+        },
+        {
+          "name": "pelvis",
+          "parent": "root",
+          "use_deform": true,
+          "length": 0.06168
+        },
+        {
+          "name": "spine_01",
+          "parent": "pelvis",
+          "use_deform": true,
+          "length": 0.06401
+        },
+        {
+          "name": "spine_02",
+          "parent": "spine_01",
+          "use_deform": true,
+          "length": 0.06632
+        },
+        {
+          "name": "spine_03",
+          "parent": "spine_02",
+          "use_deform": true,
+          "length": 0.08151
+        },
+        {
+          "name": "spine_04",
+          "parent": "spine_03",
+          "use_deform": true,
+          "length": 0.09272
+        },
+        {
+          "name": "spine_05",
+          "parent": "spine_04",
+          "use_deform": true,
+          "length": 0.10706
+        },
+        {
+          "name": "neck_01",
+          "parent": "spine_05",
+          "use_deform": true,
+          "length": 0.0433
+        },
+        {
+          "name": "neck_02",
+          "parent": "neck_01",
+          "use_deform": true,
+          "length": 0.05943
+        },
+        {
+          "name": "head",
+          "parent": "neck_02",
+          "use_deform": true,
+          "length": 0.05943
+        },
+        {
+          "name": "girdle_r",
+          "parent": "spine_05",
+          "use_deform": true,
+          "length": 0.10706
+        },
+        {
+          "name": "shoulder_r",
+          "parent": "girdle_r",
+          "use_deform": true,
+          "length": 0.13032
+        },
+        {
+          "name": "acromion_r",
+          "parent": "shoulder_r",
+          "use_deform": true,
+          "length": 0.12162
+        },
+        {
+          "name": "scapula_r",
+          "parent": "acromion_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "upper_arm_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "forearm_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.02098
+        },
+        {
+          "name": "radius_r",
+          "parent": "forearm_r",
+          "use_deform": true,
+          "length": 0.2084
+        },
+        {
+          "name": "hand_r",
+          "parent": "radius_r",
+          "use_deform": true,
+          "length": 0.03183
+        },
+        {
+          "name": "index_01_r",
+          "parent": "hand_r",
+          "use_deform": true,
+          "length": 0.03619
+        },
+        {
+          "name": "index_02_r",
+          "parent": "index_01_r",
+          "use_deform": true,
+          "length": 0.02144
+        },
+        {
+          "name": "index_03_r",
+          "parent": "index_02_r",
+          "use_deform": true,
+          "length": 0.02144
+        },
+        {
+          "name": "middle_01_r",
+          "parent": "hand_r",
+          "use_deform": true,
+          "length": 0.04094
+        },
+        {
+          "name": "middle_02_r",
+          "parent": "middle_01_r",
+          "use_deform": true,
+          "length": 0.02628
+        },
+        {
+          "name": "middle_03_r",
+          "parent": "middle_02_r",
+          "use_deform": true,
+          "length": 0.02628
+        },
+        {
+          "name": "ring_01_r",
+          "parent": "hand_r",
+          "use_deform": true,
+          "length": 0.03839
+        },
+        {
+          "name": "ring_02_r",
+          "parent": "ring_01_r",
+          "use_deform": true,
+          "length": 0.02595
+        },
+        {
+          "name": "ring_03_r",
+          "parent": "ring_02_r",
+          "use_deform": true,
+          "length": 0.02595
+        },
+        {
+          "name": "little_01_r",
+          "parent": "hand_r",
+          "use_deform": true,
+          "length": 0.03153
+        },
+        {
+          "name": "little_02_r",
+          "parent": "little_01_r",
+          "use_deform": true,
+          "length": 0.01916
+        },
+        {
+          "name": "little_03_r",
+          "parent": "little_02_r",
+          "use_deform": true,
+          "length": 0.01916
+        },
+        {
+          "name": "thumb_01_r",
+          "parent": "hand_r",
+          "use_deform": true,
+          "length": 0.04053
+        },
+        {
+          "name": "thumb_02_r",
+          "parent": "thumb_01_r",
+          "use_deform": true,
+          "length": 0.02801
+        },
+        {
+          "name": "thumb_03_r",
+          "parent": "thumb_02_r",
+          "use_deform": true,
+          "length": 0.02801
+        },
+        {
+          "name": "radius_ease1_r",
+          "parent": "forearm_r",
+          "use_deform": true,
+          "length": 0.02098
+        },
+        {
+          "name": "radius_ease2_r",
+          "parent": "forearm_r",
+          "use_deform": true,
+          "length": 0.02098
+        },
+        {
+          "name": "forearm_ease1_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "pectoral_upper_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "pectoral_middle_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "pectoral_lower_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "latissimus_arm_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "teres_major_arm_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "coracobrachialis_arm_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "biceps_arm_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "triceps_arm_r",
+          "parent": "upper_arm_r",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "upper_arm_ease1_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "upper_arm_ease2_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "coracoid_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "triceps_blade_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "blade_angle_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "blade_root_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "blade_top_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "trapezius_middle_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "trapezius_outer_r",
+          "parent": "scapula_r",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "clavicle_r",
+          "parent": "shoulder_r",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "pectoral_inner_r",
+          "parent": "clavicle_r",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "pectoral_outer_r",
+          "parent": "clavicle_r",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "trapezius_clavicle_r",
+          "parent": "clavicle_r",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "girdle_l",
+          "parent": "spine_05",
+          "use_deform": true,
+          "length": 0.10706
+        },
+        {
+          "name": "shoulder_l",
+          "parent": "girdle_l",
+          "use_deform": true,
+          "length": 0.13032
+        },
+        {
+          "name": "acromion_l",
+          "parent": "shoulder_l",
+          "use_deform": true,
+          "length": 0.12162
+        },
+        {
+          "name": "scapula_l",
+          "parent": "acromion_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "upper_arm_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "forearm_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.02098
+        },
+        {
+          "name": "radius_l",
+          "parent": "forearm_l",
+          "use_deform": true,
+          "length": 0.2084
+        },
+        {
+          "name": "hand_l",
+          "parent": "radius_l",
+          "use_deform": true,
+          "length": 0.03183
+        },
+        {
+          "name": "index_01_l",
+          "parent": "hand_l",
+          "use_deform": true,
+          "length": 0.03619
+        },
+        {
+          "name": "index_02_l",
+          "parent": "index_01_l",
+          "use_deform": true,
+          "length": 0.02144
+        },
+        {
+          "name": "index_03_l",
+          "parent": "index_02_l",
+          "use_deform": true,
+          "length": 0.02144
+        },
+        {
+          "name": "middle_01_l",
+          "parent": "hand_l",
+          "use_deform": true,
+          "length": 0.04094
+        },
+        {
+          "name": "middle_02_l",
+          "parent": "middle_01_l",
+          "use_deform": true,
+          "length": 0.02628
+        },
+        {
+          "name": "middle_03_l",
+          "parent": "middle_02_l",
+          "use_deform": true,
+          "length": 0.02628
+        },
+        {
+          "name": "ring_01_l",
+          "parent": "hand_l",
+          "use_deform": true,
+          "length": 0.03839
+        },
+        {
+          "name": "ring_02_l",
+          "parent": "ring_01_l",
+          "use_deform": true,
+          "length": 0.02595
+        },
+        {
+          "name": "ring_03_l",
+          "parent": "ring_02_l",
+          "use_deform": true,
+          "length": 0.02595
+        },
+        {
+          "name": "little_01_l",
+          "parent": "hand_l",
+          "use_deform": true,
+          "length": 0.03153
+        },
+        {
+          "name": "little_02_l",
+          "parent": "little_01_l",
+          "use_deform": true,
+          "length": 0.01916
+        },
+        {
+          "name": "little_03_l",
+          "parent": "little_02_l",
+          "use_deform": true,
+          "length": 0.01916
+        },
+        {
+          "name": "thumb_01_l",
+          "parent": "hand_l",
+          "use_deform": true,
+          "length": 0.04053
+        },
+        {
+          "name": "thumb_02_l",
+          "parent": "thumb_01_l",
+          "use_deform": true,
+          "length": 0.02801
+        },
+        {
+          "name": "thumb_03_l",
+          "parent": "thumb_02_l",
+          "use_deform": true,
+          "length": 0.02801
+        },
+        {
+          "name": "radius_ease1_l",
+          "parent": "forearm_l",
+          "use_deform": true,
+          "length": 0.02098
+        },
+        {
+          "name": "radius_ease2_l",
+          "parent": "forearm_l",
+          "use_deform": true,
+          "length": 0.02098
+        },
+        {
+          "name": "forearm_ease1_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "pectoral_upper_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "pectoral_middle_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "pectoral_lower_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "latissimus_arm_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "teres_major_arm_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "coracobrachialis_arm_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "biceps_arm_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "triceps_arm_l",
+          "parent": "upper_arm_l",
+          "use_deform": true,
+          "length": 0.03558
+        },
+        {
+          "name": "upper_arm_ease1_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "upper_arm_ease2_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "coracoid_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "triceps_blade_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "blade_angle_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "blade_root_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "blade_top_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "trapezius_middle_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "trapezius_outer_l",
+          "parent": "scapula_l",
+          "use_deform": true,
+          "length": 0.09448
+        },
+        {
+          "name": "clavicle_l",
+          "parent": "shoulder_l",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "pectoral_inner_l",
+          "parent": "clavicle_l",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "pectoral_outer_l",
+          "parent": "clavicle_l",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "trapezius_clavicle_l",
+          "parent": "clavicle_l",
+          "use_deform": true,
+          "length": 0.01931
+        },
+        {
+          "name": "thigh_r",
+          "parent": "pelvis",
+          "use_deform": true,
+          "length": 0.39432
+        },
+        {
+          "name": "shin_r",
+          "parent": "thigh_r",
+          "use_deform": true,
+          "length": 0.37489
+        },
+        {
+          "name": "foot_r",
+          "parent": "shin_r",
+          "use_deform": true,
+          "length": 0.11261
+        },
+        {
+          "name": "toes_r",
+          "parent": "foot_r",
+          "use_deform": true,
+          "length": 0.11261
+        },
+        {
+          "name": "shin_ease1_r",
+          "parent": "thigh_r",
+          "use_deform": true,
+          "length": 0.39432
+        },
+        {
+          "name": "thigh_ease1_r",
+          "parent": "pelvis",
+          "use_deform": true,
+          "length": 0.06168
+        },
+        {
+          "name": "thigh_ease2_r",
+          "parent": "pelvis",
+          "use_deform": true,
+          "length": 0.06168
+        },
+        {
+          "name": "thigh_l",
+          "parent": "pelvis",
+          "use_deform": true,
+          "length": 0.39432
+        },
+        {
+          "name": "shin_l",
+          "parent": "thigh_l",
+          "use_deform": true,
+          "length": 0.37489
+        },
+        {
+          "name": "foot_l",
+          "parent": "shin_l",
+          "use_deform": true,
+          "length": 0.11261
+        },
+        {
+          "name": "toes_l",
+          "parent": "foot_l",
+          "use_deform": true,
+          "length": 0.11261
+        },
+        {
+          "name": "shin_ease1_l",
+          "parent": "thigh_l",
+          "use_deform": true,
+          "length": 0.39432
+        },
+        {
+          "name": "thigh_ease1_l",
+          "parent": "pelvis",
+          "use_deform": true,
+          "length": 0.06168
+        },
+        {
+          "name": "thigh_ease2_l",
+          "parent": "pelvis",
+          "use_deform": true,
+          "length": 0.06168
+        }
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Icosphere",
+      "category_guess": "unclassified",
+      "collections": [
+        "glTF_not_exported"
+      ],
+      "vertices": 42,
+      "triangles": 80,
+      "material_slots": [],
+      "shape_key_count": 0,
+      "vertex_group_count": 0,
+      "parent": null
+    },
+    {
+      "name": "human-muscle-rig.female",
+      "category_guess": "muscle",
+      "collections": [
+        "Scene Collection"
+      ],
+      "vertices": 106512,
+      "triangles": 206985,
+      "material_slots": [
+        "muscles",
+        "bones",
+        "connective",
+        "shell"
+      ],
+      "shape_key_count": 0,
+      "vertex_group_count": 118,
+      "parent": "Armature"
+    }
+  ]
+}

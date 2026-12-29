@@ -1,0 +1,190 @@
+{
+  "source_blend": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_rig.blend",
+  "output_blend": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_m4_poses.blend",
+  "action_name": "SignBridge_M4_Prototype_v3",
+  "blender_version": "4.5.18 LTS",
+  "driver_stats": {
+    "follow": [
+      "clavicle_r",
+      "clavicle_l"
+    ],
+    "ease": 16,
+    "keeps": 36
+  },
+  "two_hand_contact_solution": {
+    "flex": 34,
+    "abd": 6,
+    "horiz": 12,
+    "rot": -15,
+    "elbow": 105,
+    "sup": -90,
+    "wrist_flex": -15,
+    "wrist_gap_mm": 130.5,
+    "palm_gap_mm": 94.6,
+    "min_tip_midline_clear_mm": 10.6,
+    "tip_dz_m": 0.1092,
+    "tip_dx_m": 0.0546
+  },
+  "poses": {
+    "0_rest": {
+      "frame": 1,
+      "thumb_to_index_tip_mm_r": 68.5,
+      "index_to_middle_tip_mm_r": 28.1,
+      "thumb_to_little_tip_mm_r": 99.8,
+      "wrist_gap_mm": 471.7,
+      "palm_gap_mm": 513.8,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 220.4,
+      "hand_r_world_m": [
+        -0.2358,
+        -0.1116,
+        0.7506
+      ],
+      "hand_l_world_m": [
+        0.2358,
+        -0.1116,
+        0.7506
+      ]
+    },
+    "1_open_palm": {
+      "frame": 15,
+      "thumb_to_index_tip_mm_r": 79.1,
+      "index_to_middle_tip_mm_r": 28.1,
+      "thumb_to_little_tip_mm_r": 98.1,
+      "wrist_gap_mm": 583.7,
+      "palm_gap_mm": 659.0,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 137.2,
+      "hand_r_world_m": [
+        -0.2025,
+        -0.3367,
+        1.1434
+      ],
+      "hand_l_world_m": [
+        0.274,
+        -0.256,
+        0.816
+      ]
+    },
+    "2_fist": {
+      "frame": 30,
+      "thumb_to_index_tip_mm_r": 27.7,
+      "index_to_middle_tip_mm_r": 22.1,
+      "thumb_to_little_tip_mm_r": 32.4,
+      "wrist_gap_mm": 583.7,
+      "palm_gap_mm": 659.0,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 136.9,
+      "hand_r_world_m": [
+        -0.2025,
+        -0.3367,
+        1.1434
+      ],
+      "hand_l_world_m": [
+        0.274,
+        -0.256,
+        0.816
+      ]
+    },
+    "3_index_point": {
+      "frame": 45,
+      "thumb_to_index_tip_mm_r": 58.4,
+      "index_to_middle_tip_mm_r": 63.4,
+      "thumb_to_little_tip_mm_r": 32.4,
+      "wrist_gap_mm": 596.7,
+      "palm_gap_mm": 673.2,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 132.4,
+      "hand_r_world_m": [
+        -0.2,
+        -0.3423,
+        1.1682
+      ],
+      "hand_l_world_m": [
+        0.274,
+        -0.256,
+        0.816
+      ]
+    },
+    "4_v_handshape": {
+      "frame": 60,
+      "thumb_to_index_tip_mm_r": 58.1,
+      "index_to_middle_tip_mm_r": 41.3,
+      "thumb_to_little_tip_mm_r": 32.4,
+      "wrist_gap_mm": 596.7,
+      "palm_gap_mm": 673.2,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 130.4,
+      "hand_r_world_m": [
+        -0.2,
+        -0.3423,
+        1.1682
+      ],
+      "hand_l_world_m": [
+        0.274,
+        -0.256,
+        0.816
+      ]
+    },
+    "5_thumb_index_pinch": {
+      "frame": 75,
+      "thumb_to_index_tip_mm_r": 6.7,
+      "index_to_middle_tip_mm_r": 27.8,
+      "thumb_to_little_tip_mm_r": 69.8,
+      "wrist_gap_mm": 596.7,
+      "palm_gap_mm": 675.4,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 138.9,
+      "hand_r_world_m": [
+        -0.2,
+        -0.3423,
+        1.1682
+      ],
+      "hand_l_world_m": [
+        0.274,
+        -0.256,
+        0.816
+      ]
+    },
+    "6_thumb_opposition": {
+      "frame": 90,
+      "thumb_to_index_tip_mm_r": 68.8,
+      "index_to_middle_tip_mm_r": 27.1,
+      "thumb_to_little_tip_mm_r": 11.5,
+      "wrist_gap_mm": 594.4,
+      "palm_gap_mm": 672.2,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 131.7,
+      "hand_r_world_m": [
+        -0.1985,
+        -0.3423,
+        1.1662
+      ],
+      "hand_l_world_m": [
+        0.274,
+        -0.256,
+        0.816
+      ]
+    },
+    "7_two_hand_contact": {
+      "frame": 105,
+      "thumb_to_index_tip_mm_r": 68.5,
+      "index_to_middle_tip_mm_r": 28.1,
+      "thumb_to_little_tip_mm_r": 99.8,
+      "wrist_gap_mm": 130.5,
+      "palm_gap_mm": 94.6,
+      "tips_crossed_midline": false,
+      "min_fingertip_midline_clear_mm": 10.6,
+      "hand_r_world_m": [
+        -0.0653,
+        -0.3161,
+        1.1843
+      ],
+      "hand_l_world_m": [
+        0.0653,
+        -0.3161,
+        1.1843
+      ]
+    }
+  }
+}
