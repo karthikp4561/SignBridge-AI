@@ -1,0 +1,222 @@
+{
+  "milestone": "Native MPFB2 Presenter (default_no_toes)",
+  "blend_file": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_presenter_native.blend",
+  "blender_version": "4.5.18 LTS",
+  "current_frame": 1,
+  "rig_preset": "default_no_toes",
+  "armature_name": "Presenter_Armature",
+  "armature_count": 1,
+  "total_bones": 137,
+  "deform_bones": 137,
+  "pose_position": "POSE",
+  "action_name": "Native_M5_Verify",
+  "action_fcurves": 152,
+  "action_frame_range": [
+    1.0,
+    105.0
+  ],
+  "arm_and_twist_bones": [
+    "clavicle.L",
+    "clavicle.R",
+    "lowerarm01.L",
+    "lowerarm01.R",
+    "lowerarm02.L",
+    "lowerarm02.R",
+    "shoulder01.L",
+    "shoulder01.R",
+    "upperarm01.L",
+    "upperarm01.R",
+    "upperarm02.L",
+    "upperarm02.R"
+  ],
+  "wrist_bones": [
+    "wrist.L",
+    "wrist.R"
+  ],
+  "metacarpal_bones": [
+    "metacarpal1.L",
+    "metacarpal1.R",
+    "metacarpal2.L",
+    "metacarpal2.R",
+    "metacarpal3.L",
+    "metacarpal3.R",
+    "metacarpal4.L",
+    "metacarpal4.R"
+  ],
+  "finger_bones": [
+    "finger1-1.L",
+    "finger1-1.R",
+    "finger1-2.L",
+    "finger1-2.R",
+    "finger1-3.L",
+    "finger1-3.R",
+    "finger2-1.L",
+    "finger2-1.R",
+    "finger2-2.L",
+    "finger2-2.R",
+    "finger2-3.L",
+    "finger2-3.R",
+    "finger3-1.L",
+    "finger3-1.R",
+    "finger3-2.L",
+    "finger3-2.R",
+    "finger3-3.L",
+    "finger3-3.R",
+    "finger4-1.L",
+    "finger4-1.R",
+    "finger4-2.L",
+    "finger4-2.R",
+    "finger4-3.L",
+    "finger4-3.R",
+    "finger5-1.L",
+    "finger5-1.R",
+    "finger5-2.L",
+    "finger5-2.R",
+    "finger5-3.L",
+    "finger5-3.R"
+  ],
+  "all_preserve_volume_false": true,
+  "body_modifiers": [
+    {
+      "name": "Armature",
+      "type": "ARMATURE",
+      "vertex_group": "",
+      "invert_vertex_group": false,
+      "show_viewport": true,
+      "show_render": true
+    },
+    {
+      "name": "Hide helpers",
+      "type": "MASK",
+      "vertex_group": "body",
+      "invert_vertex_group": false,
+      "show_viewport": true,
+      "show_render": true
+    },
+    {
+      "name": "Delete.shoes02",
+      "type": "MASK",
+      "vertex_group": "Delete.shoes02",
+      "invert_vertex_group": true,
+      "show_viewport": true,
+      "show_render": true
+    }
+  ],
+  "weights_per_mesh": [
+    {
+      "name": "MPFB2_Outer_Body",
+      "vertices": 19158,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 4,
+      "cross_hand_finger_bleed": 0
+    },
+    {
+      "name": "MPFB2_Outer_Top",
+      "vertices": 1391,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 4,
+      "cross_hand_finger_bleed": 0
+    },
+    {
+      "name": "MPFB2_Outer_Pants",
+      "vertices": 1372,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 4,
+      "cross_hand_finger_bleed": 0
+    },
+    {
+      "name": "MPFB2_Outer_Shoes",
+      "vertices": 1594,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 3,
+      "cross_hand_finger_bleed": 0
+    },
+    {
+      "name": "MPFB2_Outer_Hair",
+      "vertices": 2524,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 1,
+      "cross_hand_finger_bleed": 0
+    },
+    {
+      "name": "MPFB2_Outer_Eyes",
+      "vertices": 1064,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 1,
+      "cross_hand_finger_bleed": 0
+    },
+    {
+      "name": "MPFB2_Outer_Eyebrows",
+      "vertices": 124,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 1,
+      "cross_hand_finger_bleed": 0
+    },
+    {
+      "name": "MPFB2_Outer_Eyelashes",
+      "vertices": 250,
+      "armature_modifier_ok": true,
+      "preserve_volume": false,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 1,
+      "cross_hand_finger_bleed": 0
+    }
+  ],
+  "shape_keys": {
+    "MPFB2_Outer_Body": {
+      "active_slot": "Basis",
+      "total_keys": 53,
+      "non_basis_count": 52,
+      "non_zero_keys": []
+    },
+    "MPFB2_Outer_Eyebrows": {
+      "active_slot": "Basis",
+      "total_keys": 37,
+      "non_basis_count": 36,
+      "non_zero_keys": []
+    },
+    "MPFB2_Outer_Eyelashes": {
+      "active_slot": "Basis",
+      "total_keys": 29,
+      "non_basis_count": 28,
+      "non_zero_keys": []
+    }
+  },
+  "expression_sync_test": {
+    "tested_keys": [
+      "!ex-browInnerUp",
+      "!ex-browDownLeft",
+      "!ex-eyeBlinkLeft"
+    ],
+    "body_max_disp_mm": 13.61,
+    "eyebrows_max_disp_mm": 6.99,
+    "eyelashes_max_disp_mm": 13.38
+  },
+  "hide_under_top_mask_needed": false,
+  "verification_renders": [
+    "native_rest_front.png",
+    "native_rest_side.png",
+    "native_f15_side.png",
+    "native_f30_front_and_hand.png",
+    "native_f45_front_and_hand.png",
+    "native_f65_upperbody.png",
+    "native_f85_upperbody.png",
+    "native_f105_upperbody.png",
+    "native_f105_hands.png",
+    "native_face_expr_test.png"
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "milestone": "Native MPFB2 Presenter v2 (1..105 Verified)",
+  "blend_file": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_presenter_native_v2.blend",
+  "action_name": "Native_M5_Verify",
+  "frames_evaluated": "1..105 (105 frames)",
+  "all_preserve_volume_false": true,
+  "total_violations": 0,
+  "violation_counts": {
+    "antipodal_flips": 0,
+    "angular_velocity_gt_18_deg": 0,
+    "elbow_rom_0_145": 0,
+    "elbow_behind_torso_dy_gt_008": 0,
+    "wrist_flex_m55_p55": 0,
+    "wrist_dev_m25_p35": 0,
+    "finger_mcp_m10_95": 0,
+    "finger_pip_m5_105": 0,
+    "finger_dip_m5_105": 0,
+    "torso_clearance_lt_15mm": 0,
+    "hand_lr_collision_lt_20mm": 0
+  },
+  "ranges_across_105_frames": {
+    "elbow_flex_deg": [
+      14.0,
+      132.9
+    ],
+    "max_elbow_behind_shoulder_y_m": -0.0222,
+    "wrist_flex_deg": [
+      -0.0,
+      0.0
+    ],
+    "wrist_dev_deg": [
+      -6.7,
+      6.7
+    ],
+    "finger_mcp_deg": [
+      -0.7,
+      87.4
+    ],
+    "finger_pip_deg": [
+      -0.0,
+      94.7
+    ],
+    "finger_dip_deg": [
+      -1.2,
+      67.4
+    ],
+    "min_torso_clearance_mm": 18.4,
+    "min_lr_hand_gap_mm": 45.6,
+    "max_deg_per_frame_jump": 9.37,
+    "max_deg_jump_detail": {
+      "frame": 8,
+      "bone": "lowerarm01.L",
+      "deg_per_frame": 9.37
+    }
+  },
+  "sample_violations": {
+    "flips": [],
+    "velocity": [],
+    "elbow": [],
+    "elbow_y": [],
+    "wrist_flex": [],
+    "wrist_dev": [],
+    "mcp": [],
+    "pip": [],
+    "dip": [],
+    "torso": [],
+    "hand_lr": []
+  }
+}

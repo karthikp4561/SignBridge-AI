@@ -1,0 +1,151 @@
+{
+  "milestone": "M5B Phase 2 (Rigged)",
+  "blend_file": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_m5b_rigged.blend",
+  "blender_version": "4.5.18 LTS",
+  "current_frame": 1,
+  "armature_count": 1,
+  "armature_names": [
+    "Armature"
+  ],
+  "total_bones": 118,
+  "deform_bones": 118,
+  "pose_position": "POSE",
+  "action_name": "SignBridge_M4_Prototype_v3",
+  "action_fcurves": 472,
+  "action_frame_range": [
+    1.0,
+    105.0
+  ],
+  "body_modifiers": [
+    {
+      "name": "Armature",
+      "type": "ARMATURE",
+      "show_viewport": true,
+      "show_render": true
+    },
+    {
+      "name": "Hide helpers",
+      "type": "MASK",
+      "show_viewport": true,
+      "show_render": true
+    },
+    {
+      "name": "Delete.shoes02",
+      "type": "MASK",
+      "show_viewport": true,
+      "show_render": true
+    }
+  ],
+  "shape_keys": {
+    "total_keys": 53,
+    "non_basis_count": 52,
+    "non_zero_non_basis": [],
+    "all_non_basis_zero": true,
+    "live_deformation_test": {
+      "tested_keys": {
+        "!ex-browInnerUp": 1.0,
+        "!ex-eyeBlinkLeft": 1.0
+      },
+      "body_max_disp_mm": 12.61,
+      "eyebrows_max_disp_mm": 0.0,
+      "eyelashes_max_disp_mm": 0.0
+    }
+  },
+  "weights_per_mesh": [
+    {
+      "name": "MPFB2_Outer_Body",
+      "vertices": 19158,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 4,
+      "cross_side_lr_verts_midline": 383,
+      "cross_hand_finger_bleed_verts": 0
+    },
+    {
+      "name": "MPFB2_Outer_Eyebrows",
+      "vertices": 124,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 1,
+      "cross_side_lr_verts_midline": 0,
+      "cross_hand_finger_bleed_verts": 0
+    },
+    {
+      "name": "MPFB2_Outer_Eyelashes",
+      "vertices": 250,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 1,
+      "cross_side_lr_verts_midline": 0,
+      "cross_hand_finger_bleed_verts": 0
+    },
+    {
+      "name": "MPFB2_Outer_Eyes",
+      "vertices": 1064,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 1,
+      "cross_side_lr_verts_midline": 0,
+      "cross_hand_finger_bleed_verts": 0
+    },
+    {
+      "name": "MPFB2_Outer_Hair",
+      "vertices": 2524,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 4,
+      "cross_side_lr_verts_midline": 0,
+      "cross_hand_finger_bleed_verts": 0
+    },
+    {
+      "name": "MPFB2_Outer_Pants",
+      "vertices": 1372,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 4,
+      "cross_side_lr_verts_midline": 58,
+      "cross_hand_finger_bleed_verts": 0
+    },
+    {
+      "name": "MPFB2_Outer_Shoes",
+      "vertices": 1594,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 3,
+      "cross_side_lr_verts_midline": 0,
+      "cross_hand_finger_bleed_verts": 0
+    },
+    {
+      "name": "MPFB2_Outer_Top",
+      "vertices": 1391,
+      "armature_modifier_ok": true,
+      "unweighted_verts": 0,
+      "max_influences_per_vert": 4,
+      "cross_side_lr_verts_midline": 20,
+      "cross_hand_finger_bleed_verts": 0
+    }
+  ],
+  "pose_fit_summary": {
+    "upper_arm_l_angle_deg": 10.59,
+    "hmr_upper_arm_l_angle_deg": 10.59,
+    "finger_spread_mm": 75.8,
+    "hmr_finger_spread_mm": 76.0,
+    "residual_joint_dist_mm": {
+      "shoulder_l": 12.3,
+      "elbow_l": 8.1,
+      "wrist_l": 21.9,
+      "mid_tip_l": 24.8,
+      "hip_l": 12.4,
+      "knee_l": 27.7,
+      "ankle_l": 31.9
+    }
+  },
+  "verification_renders": [
+    "m5b_rigged_rest_front.png",
+    "m5b_rigged_rest_side.png",
+    "m5b_rigged_f1.png",
+    "m5b_rigged_mid_hands.png",
+    "m5b_rigged_f105.png",
+    "m5b_rigged_brow_test.png"
+  ]
+}

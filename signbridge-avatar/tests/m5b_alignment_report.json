@@ -1,0 +1,879 @@
+{
+  "blend_file": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_m5b_aligned.blend",
+  "blender_version": "4.5.18 LTS",
+  "armature_summary": {
+    "armature_count": 1,
+    "armature_names": [
+      "Armature"
+    ],
+    "total_bones": 118,
+    "deform_bones": 118,
+    "pose_position_restored": "REST",
+    "assigned_action": "SignBridge_M4_Prototype_v3",
+    "blender_drivers_count": 0,
+    "pose_bone_constraints_count": 0,
+    "all_actions": [
+      {
+        "name": "SignBridge_M4_Prototype_v3",
+        "fcurves": 472,
+        "frame_range": [
+          1.0,
+          105.0
+        ]
+      }
+    ]
+  },
+  "mpfb2_integrity": {
+    "mesh_count": 8,
+    "object_locations": {
+      "MPFB2_Outer_Body": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "MPFB2_Outer_Eyes": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "MPFB2_Outer_Eyebrows": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "MPFB2_Outer_Eyelashes": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "MPFB2_Outer_Hair": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "MPFB2_Outer_Top": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "MPFB2_Outer_Pants": [
+        0.0,
+        0.0,
+        0.011
+      ],
+      "MPFB2_Outer_Shoes": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    "object_scales": {
+      "MPFB2_Outer_Body": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "MPFB2_Outer_Eyes": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "MPFB2_Outer_Eyebrows": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "MPFB2_Outer_Eyelashes": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "MPFB2_Outer_Hair": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "MPFB2_Outer_Top": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "MPFB2_Outer_Pants": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "MPFB2_Outer_Shoes": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "shape_keys_total": 53,
+    "shape_keys_non_basis": 52,
+    "shape_keys_non_zero": [],
+    "all_non_basis_zero": true,
+    "modifiers_on_body": [
+      {
+        "name": "Hide helpers",
+        "type": "MASK",
+        "vertex_group": "body",
+        "show_viewport": true
+      },
+      {
+        "name": "Delete.shoes02",
+        "type": "MASK",
+        "vertex_group": "Delete.shoes02",
+        "show_viewport": true
+      }
+    ],
+    "available_joint_vgroups_count": 125
+  },
+  "bounds_comparison": {
+    "hmr_bones_plus_head": {
+      "x_min": -0.3091,
+      "x_max": 0.3091,
+      "y_min": -0.2216,
+      "y_max": 0.0208,
+      "z_min": -0.0713,
+      "z_max": 1.514,
+      "height_m": 1.5852
+    },
+    "hmr_shell_head_only": {
+      "x_min": -0.0793,
+      "x_max": 0.0793,
+      "y_min": -0.1876,
+      "y_max": 0.0208,
+      "z_min": 1.2937,
+      "z_max": 1.514,
+      "height_m": 0.2202
+    },
+    "mpfb2_body_only": {
+      "x_min": -0.4783,
+      "x_max": 0.4783,
+      "y_min": -0.2898,
+      "y_max": 0.0884,
+      "z_min": 0.1766,
+      "z_max": 1.5788,
+      "height_m": 1.4022
+    },
+    "mpfb2_all_incl_hair_shoes": {
+      "x_min": -0.4783,
+      "x_max": 0.4783,
+      "y_min": -0.2898,
+      "y_max": 0.107,
+      "z_min": 0.0,
+      "z_max": 1.5924,
+      "height_m": 1.5924
+    },
+    "armature_toes_y": -0.1662,
+    "mpfb2_eyes_y_min": -0.1254,
+    "facing_direction_match": true
+  },
+  "upper_arm_angles": {
+    "upper_arm_l": {
+      "armature_deg_from_down": 10.59,
+      "mpfb2_deg_from_down": 42.42,
+      "delta_deg_mpfb2_minus_arm": 31.83
+    },
+    "upper_arm_r": {
+      "armature_deg_from_down": 10.59,
+      "mpfb2_deg_from_down": 42.42,
+      "delta_deg_mpfb2_minus_arm": 31.83
+    }
+  },
+  "finger_spread": {
+    "hand_l_index_to_pinky_mm": {
+      "armature_mm": 76.0,
+      "mpfb2_mm": 88.9,
+      "delta_mm": 12.9
+    },
+    "hand_r_index_to_pinky_mm": {
+      "armature_mm": 76.0,
+      "mpfb2_mm": 88.9,
+      "delta_mm": 12.9
+    }
+  },
+  "landmarks": [
+    {
+      "landmark": "shoulder_l",
+      "armature_bone": "upper_arm_l (head)",
+      "mpfb2_vgroup": "joint-l-shoulder",
+      "armature_world": [
+        0.1429,
+        -0.0748,
+        1.2098
+      ],
+      "mpfb2_world": [
+        0.1494,
+        -0.0201,
+        1.2608
+      ],
+      "delta_m": [
+        0.0065,
+        0.0547,
+        0.051
+      ],
+      "delta_mm": [
+        6.5,
+        54.7,
+        51.0
+      ],
+      "distance_mm": 75.1
+    },
+    {
+      "landmark": "elbow_l",
+      "armature_bone": "forearm_l (head)",
+      "mpfb2_vgroup": "joint-l-elbow",
+      "armature_world": [
+        0.1887,
+        -0.0658,
+        0.9649
+      ],
+      "mpfb2_world": [
+        0.3064,
+        -0.0253,
+        1.089
+      ],
+      "delta_m": [
+        0.1177,
+        0.0405,
+        0.1241
+      ],
+      "delta_mm": [
+        117.7,
+        40.5,
+        124.1
+      ],
+      "distance_mm": 175.7
+    },
+    {
+      "landmark": "wrist_l",
+      "armature_bone": "hand_l (head)",
+      "mpfb2_vgroup": "joint-l-hand",
+      "armature_world": [
+        0.2358,
+        -0.1116,
+        0.7506
+      ],
+      "mpfb2_world": [
+        0.4139,
+        -0.1587,
+        0.9715
+      ],
+      "delta_m": [
+        0.178,
+        -0.0471,
+        0.2209
+      ],
+      "delta_mm": [
+        178.0,
+        -47.1,
+        220.9
+      ],
+      "distance_mm": 287.6
+    },
+    {
+      "landmark": "middle_tip_l",
+      "armature_bone": "middle_03_l (tail)",
+      "mpfb2_vgroup": "joint-l-finger-3-4",
+      "armature_world": [
+        0.2695,
+        -0.1703,
+        0.6434
+      ],
+      "mpfb2_world": [
+        0.4616,
+        -0.2686,
+        0.8584
+      ],
+      "delta_m": [
+        0.1921,
+        -0.0983,
+        0.215
+      ],
+      "delta_mm": [
+        192.1,
+        -98.3,
+        215.0
+      ],
+      "distance_mm": 304.6
+    },
+    {
+      "landmark": "index_tip_l",
+      "armature_bone": "index_03_l (tail)",
+      "mpfb2_vgroup": "joint-l-finger-2-4",
+      "armature_world": [
+        0.2961,
+        -0.1625,
+        0.6486
+      ],
+      "mpfb2_world": [
+        0.4377,
+        -0.2875,
+        0.8837
+      ],
+      "delta_m": [
+        0.1417,
+        -0.125,
+        0.2352
+      ],
+      "delta_mm": [
+        141.7,
+        -125.0,
+        235.2
+      ],
+      "distance_mm": 301.6
+    },
+    {
+      "landmark": "pinky_tip_l",
+      "armature_bone": "little_03_l (tail)",
+      "mpfb2_vgroup": "joint-l-finger-5-4",
+      "armature_world": [
+        0.2204,
+        -0.1611,
+        0.6561
+      ],
+      "mpfb2_world": [
+        0.4702,
+        -0.2075,
+        0.8627
+      ],
+      "delta_m": [
+        0.2497,
+        -0.0463,
+        0.2065
+      ],
+      "delta_mm": [
+        249.7,
+        -46.3,
+        206.5
+      ],
+      "distance_mm": 327.4
+    },
+    {
+      "landmark": "hip_l",
+      "armature_bone": "thigh_l (head)",
+      "mpfb2_vgroup": "joint-l-upper-leg",
+      "armature_world": [
+        0.0872,
+        -0.079,
+        0.7505
+      ],
+      "mpfb2_world": [
+        0.0932,
+        -0.0164,
+        0.8213
+      ],
+      "delta_m": [
+        0.006,
+        0.0626,
+        0.0708
+      ],
+      "delta_mm": [
+        6.0,
+        62.6,
+        70.8
+      ],
+      "distance_mm": 94.7
+    },
+    {
+      "landmark": "knee_l",
+      "armature_bone": "shin_l (head)",
+      "mpfb2_vgroup": "joint-l-knee",
+      "armature_world": [
+        0.0671,
+        -0.079,
+        0.3567
+      ],
+      "mpfb2_world": [
+        0.1298,
+        -0.0458,
+        0.4466
+      ],
+      "delta_m": [
+        0.0627,
+        0.0332,
+        0.0899
+      ],
+      "delta_mm": [
+        62.7,
+        33.2,
+        89.9
+      ],
+      "distance_mm": 114.5
+    },
+    {
+      "landmark": "ankle_l",
+      "armature_bone": "foot_l (head)",
+      "mpfb2_vgroup": "joint-l-ankle",
+      "armature_world": [
+        0.0632,
+        -0.075,
+        -0.0181
+      ],
+      "mpfb2_world": [
+        0.1592,
+        -0.0267,
+        0.0781
+      ],
+      "delta_m": [
+        0.096,
+        0.0483,
+        0.0962
+      ],
+      "delta_mm": [
+        96.0,
+        48.3,
+        96.2
+      ],
+      "distance_mm": 144.2
+    },
+    {
+      "landmark": "shoulder_r",
+      "armature_bone": "upper_arm_r (head)",
+      "mpfb2_vgroup": "joint-r-shoulder",
+      "armature_world": [
+        -0.1429,
+        -0.0748,
+        1.2098
+      ],
+      "mpfb2_world": [
+        -0.1494,
+        -0.0201,
+        1.2608
+      ],
+      "delta_m": [
+        -0.0065,
+        0.0547,
+        0.051
+      ],
+      "delta_mm": [
+        -6.5,
+        54.7,
+        51.0
+      ],
+      "distance_mm": 75.1
+    },
+    {
+      "landmark": "elbow_r",
+      "armature_bone": "forearm_r (head)",
+      "mpfb2_vgroup": "joint-r-elbow",
+      "armature_world": [
+        -0.1887,
+        -0.0658,
+        0.9649
+      ],
+      "mpfb2_world": [
+        -0.3064,
+        -0.0253,
+        1.089
+      ],
+      "delta_m": [
+        -0.1177,
+        0.0405,
+        0.1241
+      ],
+      "delta_mm": [
+        -117.7,
+        40.5,
+        124.1
+      ],
+      "distance_mm": 175.7
+    },
+    {
+      "landmark": "wrist_r",
+      "armature_bone": "hand_r (head)",
+      "mpfb2_vgroup": "joint-r-hand",
+      "armature_world": [
+        -0.2358,
+        -0.1116,
+        0.7506
+      ],
+      "mpfb2_world": [
+        -0.4139,
+        -0.1587,
+        0.9715
+      ],
+      "delta_m": [
+        -0.178,
+        -0.0471,
+        0.2209
+      ],
+      "delta_mm": [
+        -178.0,
+        -47.1,
+        220.9
+      ],
+      "distance_mm": 287.6
+    },
+    {
+      "landmark": "middle_tip_r",
+      "armature_bone": "middle_03_r (tail)",
+      "mpfb2_vgroup": "joint-r-finger-3-4",
+      "armature_world": [
+        -0.2695,
+        -0.1703,
+        0.6434
+      ],
+      "mpfb2_world": [
+        -0.4616,
+        -0.2686,
+        0.8584
+      ],
+      "delta_m": [
+        -0.1921,
+        -0.0983,
+        0.215
+      ],
+      "delta_mm": [
+        -192.1,
+        -98.3,
+        215.0
+      ],
+      "distance_mm": 304.6
+    },
+    {
+      "landmark": "index_tip_r",
+      "armature_bone": "index_03_r (tail)",
+      "mpfb2_vgroup": "joint-r-finger-2-4",
+      "armature_world": [
+        -0.2961,
+        -0.1625,
+        0.6486
+      ],
+      "mpfb2_world": [
+        -0.4377,
+        -0.2875,
+        0.8837
+      ],
+      "delta_m": [
+        -0.1417,
+        -0.125,
+        0.2352
+      ],
+      "delta_mm": [
+        -141.7,
+        -125.0,
+        235.2
+      ],
+      "distance_mm": 301.6
+    },
+    {
+      "landmark": "pinky_tip_r",
+      "armature_bone": "little_03_r (tail)",
+      "mpfb2_vgroup": "joint-r-finger-5-4",
+      "armature_world": [
+        -0.2204,
+        -0.1611,
+        0.6561
+      ],
+      "mpfb2_world": [
+        -0.4702,
+        -0.2075,
+        0.8627
+      ],
+      "delta_m": [
+        -0.2497,
+        -0.0463,
+        0.2065
+      ],
+      "delta_mm": [
+        -249.7,
+        -46.3,
+        206.5
+      ],
+      "distance_mm": 327.4
+    },
+    {
+      "landmark": "hip_r",
+      "armature_bone": "thigh_r (head)",
+      "mpfb2_vgroup": "joint-r-upper-leg",
+      "armature_world": [
+        -0.0872,
+        -0.079,
+        0.7505
+      ],
+      "mpfb2_world": [
+        -0.0932,
+        -0.0164,
+        0.8213
+      ],
+      "delta_m": [
+        -0.006,
+        0.0626,
+        0.0708
+      ],
+      "delta_mm": [
+        -6.0,
+        62.6,
+        70.8
+      ],
+      "distance_mm": 94.7
+    },
+    {
+      "landmark": "knee_r",
+      "armature_bone": "shin_r (head)",
+      "mpfb2_vgroup": "joint-r-knee",
+      "armature_world": [
+        -0.0671,
+        -0.079,
+        0.3567
+      ],
+      "mpfb2_world": [
+        -0.1298,
+        -0.0458,
+        0.4466
+      ],
+      "delta_m": [
+        -0.0627,
+        0.0332,
+        0.0899
+      ],
+      "delta_mm": [
+        -62.7,
+        33.2,
+        89.9
+      ],
+      "distance_mm": 114.5
+    },
+    {
+      "landmark": "ankle_r",
+      "armature_bone": "foot_r (head)",
+      "mpfb2_vgroup": "joint-r-ankle",
+      "armature_world": [
+        -0.0632,
+        -0.075,
+        -0.0181
+      ],
+      "mpfb2_world": [
+        -0.1592,
+        -0.0267,
+        0.0781
+      ],
+      "delta_m": [
+        -0.096,
+        0.0483,
+        0.0962
+      ],
+      "delta_mm": [
+        -96.0,
+        48.3,
+        96.2
+      ],
+      "distance_mm": 144.2
+    },
+    {
+      "landmark": "head",
+      "armature_bone": "head (head)",
+      "mpfb2_vgroup": "joint-head",
+      "armature_world": [
+        0.0,
+        -0.0716,
+        1.3565
+      ],
+      "mpfb2_world": [
+        0.0,
+        -0.0397,
+        1.4451
+      ],
+      "delta_m": [
+        0.0,
+        0.0318,
+        0.0886
+      ],
+      "delta_mm": [
+        0.0,
+        31.8,
+        88.6
+      ],
+      "distance_mm": 94.1
+    },
+    {
+      "landmark": "neck",
+      "armature_bone": "neck_01 (head)",
+      "mpfb2_vgroup": "joint-neck",
+      "armature_world": [
+        0.0,
+        -0.0787,
+        1.2549
+      ],
+      "mpfb2_world": [
+        0.0,
+        0.0009,
+        1.3414
+      ],
+      "delta_m": [
+        0.0,
+        0.0797,
+        0.0865
+      ],
+      "delta_mm": [
+        0.0,
+        79.7,
+        86.5
+      ],
+      "distance_mm": 117.6
+    },
+    {
+      "landmark": "pelvis",
+      "armature_bone": "pelvis (head)",
+      "mpfb2_vgroup": "joint-pelvis",
+      "armature_world": [
+        0.0,
+        -0.0386,
+        0.7921
+      ],
+      "mpfb2_world": [
+        0.0,
+        -0.0223,
+        0.832
+      ],
+      "delta_m": [
+        0.0,
+        0.0162,
+        0.0398
+      ],
+      "delta_mm": [
+        0.0,
+        16.2,
+        39.8
+      ],
+      "distance_mm": 43.0
+    }
+  ],
+  "joint_vgroups_available": [
+    "joint-ground",
+    "joint-head",
+    "joint-head-2",
+    "joint-jaw",
+    "joint-l-ankle",
+    "joint-l-clavicle",
+    "joint-l-elbow",
+    "joint-l-eye",
+    "joint-l-eye-target",
+    "joint-l-finger-1-1",
+    "joint-l-finger-1-2",
+    "joint-l-finger-1-3",
+    "joint-l-finger-1-4",
+    "joint-l-finger-2-1",
+    "joint-l-finger-2-2",
+    "joint-l-finger-2-3",
+    "joint-l-finger-2-4",
+    "joint-l-finger-3-1",
+    "joint-l-finger-3-2",
+    "joint-l-finger-3-3",
+    "joint-l-finger-3-4",
+    "joint-l-finger-4-1",
+    "joint-l-finger-4-2",
+    "joint-l-finger-4-3",
+    "joint-l-finger-4-4",
+    "joint-l-finger-5-1",
+    "joint-l-finger-5-2",
+    "joint-l-finger-5-3",
+    "joint-l-finger-5-4",
+    "joint-l-foot-1",
+    "joint-l-foot-2",
+    "joint-l-hand",
+    "joint-l-hand-2",
+    "joint-l-hand-3",
+    "joint-l-knee",
+    "joint-l-lowerlid",
+    "joint-l-scapula",
+    "joint-l-shoulder",
+    "joint-l-toe-1-1",
+    "joint-l-toe-1-2",
+    "joint-l-toe-1-3",
+    "joint-l-toe-2-1",
+    "joint-l-toe-2-2",
+    "joint-l-toe-2-3",
+    "joint-l-toe-2-4",
+    "joint-l-toe-3-1",
+    "joint-l-toe-3-2",
+    "joint-l-toe-3-3",
+    "joint-l-toe-3-4",
+    "joint-l-toe-4-1",
+    "joint-l-toe-4-2",
+    "joint-l-toe-4-3",
+    "joint-l-toe-4-4",
+    "joint-l-toe-5-1",
+    "joint-l-toe-5-2",
+    "joint-l-toe-5-3",
+    "joint-l-toe-5-4",
+    "joint-l-upper-leg",
+    "joint-l-upperlid",
+    "joint-mouth",
+    "joint-neck",
+    "joint-pelvis",
+    "joint-r-ankle",
+    "joint-r-clavicle",
+    "joint-r-elbow",
+    "joint-r-eye",
+    "joint-r-eye-target",
+    "joint-r-finger-1-1",
+    "joint-r-finger-1-2",
+    "joint-r-finger-1-3",
+    "joint-r-finger-1-4",
+    "joint-r-finger-2-1",
+    "joint-r-finger-2-2",
+    "joint-r-finger-2-3",
+    "joint-r-finger-2-4",
+    "joint-r-finger-3-1",
+    "joint-r-finger-3-2",
+    "joint-r-finger-3-3",
+    "joint-r-finger-3-4",
+    "joint-r-finger-4-1",
+    "joint-r-finger-4-2",
+    "joint-r-finger-4-3",
+    "joint-r-finger-4-4",
+    "joint-r-finger-5-1",
+    "joint-r-finger-5-2",
+    "joint-r-finger-5-3",
+    "joint-r-finger-5-4",
+    "joint-r-foot-1",
+    "joint-r-foot-2",
+    "joint-r-hand",
+    "joint-r-hand-2",
+    "joint-r-hand-3",
+    "joint-r-knee",
+    "joint-r-lowerlid",
+    "joint-r-scapula",
+    "joint-r-shoulder",
+    "joint-r-toe-1-1",
+    "joint-r-toe-1-2",
+    "joint-r-toe-1-3",
+    "joint-r-toe-2-1",
+    "joint-r-toe-2-2",
+    "joint-r-toe-2-3",
+    "joint-r-toe-2-4",
+    "joint-r-toe-3-1",
+    "joint-r-toe-3-2",
+    "joint-r-toe-3-3",
+    "joint-r-toe-3-4",
+    "joint-r-toe-4-1",
+    "joint-r-toe-4-2",
+    "joint-r-toe-4-3",
+    "joint-r-toe-4-4",
+    "joint-r-toe-5-1",
+    "joint-r-toe-5-2",
+    "joint-r-toe-5-3",
+    "joint-r-toe-5-4",
+    "joint-r-upper-leg",
+    "joint-r-upperlid",
+    "joint-spine-1",
+    "joint-spine-2",
+    "joint-spine-3",
+    "joint-spine-4",
+    "joint-tongue-1",
+    "joint-tongue-2",
+    "joint-tongue-3",
+    "joint-tongue-4"
+  ],
+  "avatar_skin_coverage": {
+    "collection": "AVATAR_SKIN",
+    "objects": [
+      "HMR_Shell_Head"
+    ],
+    "note": "HMR_Shell_Head contains head vertices only (1,807 verts), not the full body. HMR_Muscles / HMR_Bones carry full-body 118-bone weights if Data Transfer is used for Phase 2."
+  }
+}

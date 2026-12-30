@@ -1,0 +1,391 @@
+{
+  "milestone": "M5B v2 (Hand/Finger Weight Fix)",
+  "blend_file": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_m5b_rigged_v2.blend",
+  "blender_version": "4.5.18 LTS",
+  "current_frame": 1,
+  "armature_count": 1,
+  "total_bones": 118,
+  "deform_bones": 118,
+  "pose_position": "POSE",
+  "action_name": "SignBridge_M4_Prototype_v3",
+  "action_fcurves": 472,
+  "preserve_volume_flags": {
+    "HMR_Shell_Head": false,
+    "HMR_Muscles": false,
+    "HMR_Bones": false,
+    "HMR_Connective": false,
+    "MPFB2_Outer_Body": false,
+    "MPFB2_Outer_Eyes": false,
+    "MPFB2_Outer_Eyebrows": false,
+    "MPFB2_Outer_Eyelashes": false,
+    "MPFB2_Outer_Hair": false,
+    "MPFB2_Outer_Top": false,
+    "MPFB2_Outer_Pants": false,
+    "MPFB2_Outer_Shoes": false
+  },
+  "all_preserve_volume_false": true,
+  "body_modifiers": [
+    {
+      "name": "Armature",
+      "type": "ARMATURE",
+      "show_viewport": true,
+      "show_render": true
+    },
+    {
+      "name": "Hide helpers",
+      "type": "MASK",
+      "show_viewport": true,
+      "show_render": true
+    },
+    {
+      "name": "Delete.shoes02",
+      "type": "MASK",
+      "show_viewport": true,
+      "show_render": true
+    }
+  ],
+  "shape_keys": {
+    "active_slot": "Basis",
+    "total_keys": 53,
+    "non_basis_count": 52,
+    "non_zero_non_basis": [],
+    "all_non_basis_zero": true
+  },
+  "mpfb2_to_hmr_hand_map": {
+    "wrist.{L|R}": "hand_{l|r}",
+    "metacarpal1.{L|R}": "hand_{l|r}",
+    "metacarpal2.{L|R}": "hand_{l|r}",
+    "metacarpal3.{L|R}": "hand_{l|r}",
+    "metacarpal4.{L|R}": "hand_{l|r}",
+    "finger1-1.{L|R}": "thumb_01_{l|r}",
+    "finger1-2.{L|R}": "thumb_02_{l|r}",
+    "finger1-3.{L|R}": "thumb_03_{l|r}",
+    "finger2-1.{L|R}": "index_01_{l|r}",
+    "finger2-2.{L|R}": "index_02_{l|r}",
+    "finger2-3.{L|R}": "index_03_{l|r}",
+    "finger3-1.{L|R}": "middle_01_{l|r}",
+    "finger3-2.{L|R}": "middle_02_{l|r}",
+    "finger3-3.{L|R}": "middle_03_{l|r}",
+    "finger4-1.{L|R}": "ring_01_{l|r}",
+    "finger4-2.{L|R}": "ring_02_{l|r}",
+    "finger4-3.{L|R}": "ring_03_{l|r}",
+    "finger5-1.{L|R}": "little_01_{l|r}",
+    "finger5-2.{L|R}": "little_02_{l|r}",
+    "finger5-3.{L|R}": "little_03_{l|r}",
+    "lowerarm02.{L|R} (wrist crease blend)": "radius_ease2_{l|r}"
+  },
+  "weight_hygiene_before": {
+    "same_hand_cross_finger_bleed_l": 884,
+    "same_hand_cross_finger_bleed_r": 884
+  },
+  "weight_hygiene_after": {
+    "unweighted_verts": 0,
+    "max_influences_per_vert": 4,
+    "cross_hand_bleed_verts": 0,
+    "same_hand_cross_finger_bleed_l": 0,
+    "same_hand_cross_finger_bleed_r": 0
+  },
+  "knuckle_offsets_after_mm": {
+    "l": [
+      {
+        "landmark": "wrist",
+        "delta_mm": [
+          0.4,
+          0.6,
+          11.9
+        ],
+        "dist_mm": 11.9
+      },
+      {
+        "landmark": "thumb_01",
+        "delta_mm": [
+          3.3,
+          3.8,
+          -6.2
+        ],
+        "dist_mm": 8.1
+      },
+      {
+        "landmark": "thumb_02",
+        "delta_mm": [
+          -5.2,
+          9.5,
+          1.9
+        ],
+        "dist_mm": 11.0
+      },
+      {
+        "landmark": "thumb_03",
+        "delta_mm": [
+          -3.5,
+          7.9,
+          -1.5
+        ],
+        "dist_mm": 8.7
+      },
+      {
+        "landmark": "index_01",
+        "delta_mm": [
+          6.2,
+          -2.0,
+          5.0
+        ],
+        "dist_mm": 8.2
+      },
+      {
+        "landmark": "index_02",
+        "delta_mm": [
+          1.0,
+          3.4,
+          15.9
+        ],
+        "dist_mm": 16.3
+      },
+      {
+        "landmark": "index_03",
+        "delta_mm": [
+          0.7,
+          4.1,
+          16.5
+        ],
+        "dist_mm": 17.0
+      },
+      {
+        "landmark": "middle_01",
+        "delta_mm": [
+          1.5,
+          -2.0,
+          -0.5
+        ],
+        "dist_mm": 2.5
+      },
+      {
+        "landmark": "middle_02",
+        "delta_mm": [
+          -0.7,
+          3.6,
+          8.4
+        ],
+        "dist_mm": 9.2
+      },
+      {
+        "landmark": "middle_03",
+        "delta_mm": [
+          -0.9,
+          4.6,
+          9.6
+        ],
+        "dist_mm": 10.7
+      },
+      {
+        "landmark": "ring_01",
+        "delta_mm": [
+          0.7,
+          -2.8,
+          -3.0
+        ],
+        "dist_mm": 4.1
+      },
+      {
+        "landmark": "ring_02",
+        "delta_mm": [
+          -0.3,
+          3.2,
+          7.4
+        ],
+        "dist_mm": 8.0
+      },
+      {
+        "landmark": "ring_03",
+        "delta_mm": [
+          -0.7,
+          5.8,
+          10.2
+        ],
+        "dist_mm": 11.7
+      },
+      {
+        "landmark": "little_01",
+        "delta_mm": [
+          -0.6,
+          -5.2,
+          -3.2
+        ],
+        "dist_mm": 6.1
+      },
+      {
+        "landmark": "little_02",
+        "delta_mm": [
+          0.0,
+          0.5,
+          7.9
+        ],
+        "dist_mm": 7.9
+      },
+      {
+        "landmark": "little_03",
+        "delta_mm": [
+          0.5,
+          3.6,
+          12.1
+        ],
+        "dist_mm": 12.7
+      }
+    ],
+    "r": [
+      {
+        "landmark": "wrist",
+        "delta_mm": [
+          -0.4,
+          0.6,
+          11.9
+        ],
+        "dist_mm": 11.9
+      },
+      {
+        "landmark": "thumb_01",
+        "delta_mm": [
+          -3.3,
+          3.8,
+          -6.2
+        ],
+        "dist_mm": 8.1
+      },
+      {
+        "landmark": "thumb_02",
+        "delta_mm": [
+          5.2,
+          9.5,
+          1.9
+        ],
+        "dist_mm": 11.0
+      },
+      {
+        "landmark": "thumb_03",
+        "delta_mm": [
+          3.5,
+          7.9,
+          -1.5
+        ],
+        "dist_mm": 8.7
+      },
+      {
+        "landmark": "index_01",
+        "delta_mm": [
+          -6.2,
+          -2.0,
+          5.0
+        ],
+        "dist_mm": 8.2
+      },
+      {
+        "landmark": "index_02",
+        "delta_mm": [
+          -1.0,
+          3.4,
+          15.9
+        ],
+        "dist_mm": 16.3
+      },
+      {
+        "landmark": "index_03",
+        "delta_mm": [
+          -0.7,
+          4.1,
+          16.5
+        ],
+        "dist_mm": 17.0
+      },
+      {
+        "landmark": "middle_01",
+        "delta_mm": [
+          -1.5,
+          -2.0,
+          -0.5
+        ],
+        "dist_mm": 2.5
+      },
+      {
+        "landmark": "middle_02",
+        "delta_mm": [
+          0.7,
+          3.6,
+          8.4
+        ],
+        "dist_mm": 9.2
+      },
+      {
+        "landmark": "middle_03",
+        "delta_mm": [
+          0.9,
+          4.6,
+          9.6
+        ],
+        "dist_mm": 10.7
+      },
+      {
+        "landmark": "ring_01",
+        "delta_mm": [
+          -0.7,
+          -2.8,
+          -3.0
+        ],
+        "dist_mm": 4.1
+      },
+      {
+        "landmark": "ring_02",
+        "delta_mm": [
+          0.3,
+          3.2,
+          7.4
+        ],
+        "dist_mm": 8.0
+      },
+      {
+        "landmark": "ring_03",
+        "delta_mm": [
+          0.7,
+          5.8,
+          10.2
+        ],
+        "dist_mm": 11.7
+      },
+      {
+        "landmark": "little_01",
+        "delta_mm": [
+          0.6,
+          -5.2,
+          -3.2
+        ],
+        "dist_mm": 6.1
+      },
+      {
+        "landmark": "little_02",
+        "delta_mm": [
+          -0.0,
+          0.5,
+          7.9
+        ],
+        "dist_mm": 7.9
+      },
+      {
+        "landmark": "little_03",
+        "delta_mm": [
+          -0.5,
+          3.6,
+          12.1
+        ],
+        "dist_mm": 12.7
+      }
+    ]
+  },
+  "verification_renders": [
+    "m5b_v2_hand_diag_before_f46.png",
+    "m5b_v2_hands_rest.png",
+    "m5b_v2_hands_f38.png",
+    "m5b_v2_hands_f46.png",
+    "m5b_v2_hands_f99.png",
+    "m5b_v2_hands_f105.png",
+    "m5b_v2_f46_full.png"
+  ]
+}

@@ -1,0 +1,554 @@
+{
+  "milestone": "M5A (Locked)",
+  "blend_file": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_mpfb2_outer.blend",
+  "blender_version": "4.5.18 LTS",
+  "current_frame": 1,
+  "actions_count": 0,
+  "actions": [],
+  "armature_count": 0,
+  "armatures": [],
+  "teeth_meshes": [],
+  "tongue_meshes": [],
+  "objects": [
+    {
+      "name": "Camera",
+      "type": "CAMERA",
+      "parent": null,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        -3.1,
+        0.88
+      ]
+    },
+    {
+      "name": "Light",
+      "type": "LIGHT",
+      "parent": null,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        4.0762,
+        1.0055,
+        5.9039
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Body",
+      "type": "MESH",
+      "parent": null,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Eyebrows",
+      "type": "MESH",
+      "parent": "MPFB2_Outer_Body",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Eyelashes",
+      "type": "MESH",
+      "parent": "MPFB2_Outer_Body",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Eyes",
+      "type": "MESH",
+      "parent": "MPFB2_Outer_Body",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Hair",
+      "type": "MESH",
+      "parent": "MPFB2_Outer_Body",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Pants",
+      "type": "MESH",
+      "parent": "MPFB2_Outer_Body",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Shoes",
+      "type": "MESH",
+      "parent": "MPFB2_Outer_Body",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    },
+    {
+      "name": "MPFB2_Outer_Top",
+      "type": "MESH",
+      "parent": "MPFB2_Outer_Body",
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "location": [
+        0.0,
+        0.0,
+        0.011
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "name": "MPFB2_Outer_Body",
+      "materials": [
+        "MPFB2_Outer_Body.body"
+      ],
+      "modifiers": [
+        {
+          "name": "Hide helpers",
+          "type": "MASK",
+          "vertex_group": "body",
+          "show_viewport": true,
+          "show_render": true
+        },
+        {
+          "name": "Delete.shoes02",
+          "type": "MASK",
+          "vertex_group": "Delete.shoes02",
+          "show_viewport": true,
+          "show_render": true
+        }
+      ],
+      "shape_keys": {
+        "total_keys": 53,
+        "has_basis": true,
+        "non_basis_count": 52,
+        "non_zero_non_basis": [],
+        "all_non_basis_zero": true,
+        "sample_names": [
+          "!ex-browDownLeft",
+          "!ex-browDownRight",
+          "!ex-browInnerUp",
+          "!ex-browOuterUpLeft",
+          "!ex-browOuterUpRight"
+        ],
+        "all_names": [
+          "!ex-browDownLeft",
+          "!ex-browDownRight",
+          "!ex-browInnerUp",
+          "!ex-browOuterUpLeft",
+          "!ex-browOuterUpRight",
+          "!ex-cheekPuff",
+          "!ex-cheekSquintLeft",
+          "!ex-cheekSquintRight",
+          "!ex-eyeBlinkLeft",
+          "!ex-eyeBlinkRight",
+          "!ex-eyeLookDownLeft",
+          "!ex-eyeLookDownRight",
+          "!ex-eyeLookInLeft",
+          "!ex-eyeLookInRight",
+          "!ex-eyeLookOutLeft",
+          "!ex-eyeLookOutRight",
+          "!ex-eyeLookUpLeft",
+          "!ex-eyeLookUpRight",
+          "!ex-eyeSquintLeft",
+          "!ex-eyeSquintRight",
+          "!ex-eyeWideLeft",
+          "!ex-eyeWideRight",
+          "!ex-jawForward",
+          "!ex-jawLeft",
+          "!ex-jawOpen",
+          "!ex-jawRight",
+          "!ex-mouthClose",
+          "!ex-mouthDimpleLeft",
+          "!ex-mouthDimpleRight",
+          "!ex-mouthFrownLeft",
+          "!ex-mouthFrownRight",
+          "!ex-mouthFunnel",
+          "!ex-mouthLeft",
+          "!ex-mouthLowerDownLeft",
+          "!ex-mouthLowerDownRight",
+          "!ex-mouthPressLeft",
+          "!ex-mouthPressRight",
+          "!ex-mouthPucker",
+          "!ex-mouthRight",
+          "!ex-mouthRollLower",
+          "!ex-mouthRollUpper",
+          "!ex-mouthShrugLower",
+          "!ex-mouthShrugUpper",
+          "!ex-mouthSmileLeft",
+          "!ex-mouthSmileRight",
+          "!ex-mouthStretchLeft",
+          "!ex-mouthStretchRight",
+          "!ex-mouthUpperUpLeft",
+          "!ex-mouthUpperUpRight",
+          "!ex-noseSneerLeft",
+          "!ex-noseSneerRight",
+          "!ex-tongueOut"
+        ]
+      },
+      "evaluated_vertices": 11134,
+      "evaluated_polygons": 11114,
+      "evaluated_triangles": 22228,
+      "raw_vertices": 19158,
+      "raw_triangles": 36972,
+      "bounds_world": {
+        "x_min": -0.4783,
+        "x_max": 0.4783,
+        "y_min": -0.2898,
+        "y_max": 0.0884,
+        "z_min": 0.1766,
+        "z_max": 1.5788,
+        "height_m": 1.4022
+      }
+    },
+    {
+      "name": "MPFB2_Outer_Eyebrows",
+      "materials": [
+        "MPFB2_Outer_Body.eyebrow001"
+      ],
+      "modifiers": [],
+      "shape_keys": null,
+      "evaluated_vertices": 124,
+      "evaluated_polygons": 96,
+      "evaluated_triangles": 192,
+      "raw_vertices": 124,
+      "raw_triangles": 192,
+      "bounds_world": {
+        "x_min": -0.0545,
+        "x_max": 0.0545,
+        "y_min": -0.1334,
+        "y_max": -0.1057,
+        "z_min": 1.4807,
+        "z_max": 1.491,
+        "height_m": 0.0103
+      }
+    },
+    {
+      "name": "MPFB2_Outer_Eyelashes",
+      "materials": [
+        "MPFB2_Outer_Body.eyelashes01"
+      ],
+      "modifiers": [],
+      "shape_keys": null,
+      "evaluated_vertices": 250,
+      "evaluated_polygons": 184,
+      "evaluated_triangles": 368,
+      "raw_vertices": 250,
+      "raw_triangles": 368,
+      "bounds_world": {
+        "x_min": -0.0454,
+        "x_max": 0.0454,
+        "y_min": -0.1298,
+        "y_max": -0.1183,
+        "z_min": 1.4691,
+        "z_max": 1.4832,
+        "height_m": 0.0141
+      }
+    },
+    {
+      "name": "MPFB2_Outer_Eyes",
+      "materials": [
+        "MPFB2_Eyes_Brown"
+      ],
+      "modifiers": [],
+      "shape_keys": null,
+      "evaluated_vertices": 1064,
+      "evaluated_polygons": 1020,
+      "evaluated_triangles": 2040,
+      "raw_vertices": 1064,
+      "raw_triangles": 2040,
+      "bounds_world": {
+        "x_min": -0.0429,
+        "x_max": 0.0429,
+        "y_min": -0.1254,
+        "y_max": -0.1042,
+        "z_min": 1.4629,
+        "z_max": 1.4912,
+        "height_m": 0.0283
+      }
+    },
+    {
+      "name": "MPFB2_Outer_Hair",
+      "materials": [
+        "MPFB2_Outer_Body.rehmanpolanski_hair_bun_brown"
+      ],
+      "modifiers": [],
+      "shape_keys": null,
+      "evaluated_vertices": 2524,
+      "evaluated_polygons": 2216,
+      "evaluated_triangles": 4432,
+      "raw_vertices": 2524,
+      "raw_triangles": 4432,
+      "bounds_world": {
+        "x_min": -0.0746,
+        "x_max": 0.074,
+        "y_min": -0.1164,
+        "y_max": 0.1052,
+        "z_min": 1.3968,
+        "z_max": 1.5924,
+        "height_m": 0.1955
+      }
+    },
+    {
+      "name": "MPFB2_Outer_Pants",
+      "materials": [
+        "MPFB2_Outer_Body.toigo_wool_pants"
+      ],
+      "modifiers": [],
+      "shape_keys": null,
+      "evaluated_vertices": 1372,
+      "evaluated_polygons": 1337,
+      "evaluated_triangles": 2674,
+      "raw_vertices": 1372,
+      "raw_triangles": 2674,
+      "bounds_world": {
+        "x_min": -0.2113,
+        "x_max": 0.2113,
+        "y_min": -0.1455,
+        "y_max": 0.107,
+        "z_min": 0.0714,
+        "z_max": 0.9698,
+        "height_m": 0.8983
+      }
+    },
+    {
+      "name": "MPFB2_Outer_Shoes",
+      "materials": [
+        "MPFB2_Outer_Body.shoes02"
+      ],
+      "modifiers": [],
+      "shape_keys": null,
+      "evaluated_vertices": 1594,
+      "evaluated_polygons": 1532,
+      "evaluated_triangles": 3064,
+      "raw_vertices": 1594,
+      "raw_triangles": 3064,
+      "bounds_world": {
+        "x_min": -0.2227,
+        "x_max": 0.2227,
+        "y_min": -0.2036,
+        "y_max": 0.0293,
+        "z_min": 0.0,
+        "z_max": 0.2206,
+        "height_m": 0.2206
+      }
+    },
+    {
+      "name": "MPFB2_Outer_Top",
+      "materials": [
+        "MPFB2_Outer_Body.toigo_basic_tucked_t-shirt"
+      ],
+      "modifiers": [],
+      "shape_keys": null,
+      "evaluated_vertices": 1391,
+      "evaluated_polygons": 1350,
+      "evaluated_triangles": 2700,
+      "raw_vertices": 1391,
+      "raw_triangles": 2700,
+      "bounds_world": {
+        "x_min": -0.2927,
+        "x_max": 0.2924,
+        "y_min": -0.1591,
+        "y_max": 0.0696,
+        "z_min": 0.9166,
+        "z_max": 1.3569,
+        "height_m": 0.4403
+      }
+    }
+  ],
+  "totals": {
+    "mesh_count": 8,
+    "evaluated_vertices": 19453,
+    "evaluated_triangles": 37698,
+    "raw_vertices": 27477,
+    "raw_triangles": 52442
+  },
+  "comparison_vs_mindfront": {
+    "prior_mindfront": {
+      "eyebrows_asset": "eyebrows01/mindfront_eyebrows_01 (9,468 verts, 14,202 tris)",
+      "eyelashes_asset": "eyelashes01/mindfront_eyelashes_01 (11,088 verts, 16,632 tris)",
+      "raw_vertices": 47659,
+      "raw_triangles": 82716,
+      "evaluated_vertices": 39635,
+      "evaluated_triangles": 67972
+    },
+    "raw_vertices_delta": -20182,
+    "raw_vertices_pct_change": -42.35,
+    "raw_triangles_delta": -30274,
+    "raw_triangles_pct_change": -36.6,
+    "evaluated_vertices_delta": -20182,
+    "evaluated_vertices_pct_change": -50.92,
+    "evaluated_triangles_delta": -30274,
+    "evaluated_triangles_pct_change": -44.54
+  },
+  "overall_bounds_world": {
+    "x_min": -0.4783,
+    "x_max": 0.4783,
+    "y_min": -0.2898,
+    "y_max": 0.107,
+    "z_min": 0.0,
+    "z_max": 1.5924,
+    "total_height_incl_hair_m": 1.5924,
+    "body_crown_to_ground_m": 1.5788,
+    "facing_direction": "-Y",
+    "centered_on_x": true,
+    "feet_at_z0": true
+  },
+  "selected_cc0_assets": {
+    "skin": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\skins\\cutoff3d_indian_female_skin\\cutoff3d_indian_female_skin.mhmat (skins01)",
+    "eyes_mesh": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\eyes\\high-poly\\high-poly.mhclo (makehuman_system_assets)",
+    "eyes_material": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\eyes\\materials\\brown.mhmat (makehuman_system_assets)",
+    "eyebrows": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\eyebrows\\eyebrow001\\eyebrow001.mhclo (makehuman_system_assets, BrowHairTint MULTIPLY [0.26, 0.17, 0.12, 1.0])",
+    "eyelashes": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\eyelashes\\eyelashes01\\eyelashes01.mhclo (makehuman_system_assets)",
+    "hair": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\hair\\rehmanpolanski_hair_bun_brown\\rehmanpolanski_hair_bun_brown.mhclo (hair01)",
+    "top": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\clothes\\toigo_basic_tucked_t-shirt\\toigo_basic_tucked_t-shirt.mhclo (shirts01, tinted deep teal-slate + 4.5mm normal offset)",
+    "pants": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\clothes\\toigo_wool_pants\\toigo_wool_pants.mhclo (pants01)",
+    "shoes": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\clothes\\shoes02\\shoes02.mhclo (makehuman_system_assets)",
+    "faceunits": "C:\\Users\\karth\\AppData\\Roaming\\Blender Foundation\\Blender\\4.5\\extensions\\.user\\blender_org\\mpfb\\data\\targets\\faceunits\\*.target (faceunits01, 52 units)"
+  },
+  "textures": [
+    {
+      "name": "Hair_bun_brown.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "Pants_wool.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "T-shirt_basic-bump.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "T-shirt_basic.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "brown_eye.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true
+    },
+    {
+      "name": "eyebrow001.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true
+    },
+    {
+      "name": "eyelashes01.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true
+    },
+    {
+      "name": "indian_skin2e.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true
+    },
+    {
+      "name": "shoes02_diffuse.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true
+    }
+  ],
+  "notes": [
+    "Teeth and tongue meshes are NOT present (not added in M5A).",
+    "Eyebrows and eyelashes swapped from mindfront_eyebrows_01/mindfront_eyelashes_01 to CC0 eyebrow001/eyelashes01 from makehuman_system_assets, reducing evaluated vertices by 50.9% and raw vertices by 42.3%.",
+    "MPFB2_Outer_Eyebrows material uses a subtle dark-brown MULTIPLY tint [0.26, 0.17, 0.12, 1.0] to match hair/eyelash tone and remain readable at web-viewer distance.",
+    "MPFB2_Outer_Top uses toigo_basic_tucked_t-shirt tinted deep teal-slate via MULTIPLY with a 4.5 mm outward normal offset applied to eliminate tiny chest/shoulder skin poke-through."
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "milestone": "M5C \u2014 GLB Export & Round-Trip Proof",
+  "export_staging_blend": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\blender\\signbridge_presenter_export.blend",
+  "glb_path": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\exports\\signbridge_presenter.glb",
+  "glb_size_bytes": 18154268,
+  "glb_size_mb": 17.313,
+  "gltf_version": 2,
+  "extensions_used": [],
+  "meta_path": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\exports\\metadata\\presenter_rig_meta.json",
+  "gitignore_covers_exports_glb": false,
+  "staging_mesh_totals": {
+    "body_after_mask_strip": {
+      "verts": 11134,
+      "tris": 22228,
+      "degen_tris": 0,
+      "shape_keys": 53
+    },
+    "total_all_8_meshes": {
+      "verts": 19453,
+      "tris": 37698
+    },
+    "pants_degenerate_tris_note": 5
+  },
+  "glb_binary_audit": {
+    "nodes": 146,
+    "skins": 1,
+    "skin_joints": 137,
+    "meshes": 8,
+    "materials": 8,
+    "material_alpha_modes": {
+      "MPFB2_Outer_Body.body": "OPAQUE",
+      "MPFB2_Outer_Body.eyebrow001": "BLEND",
+      "MPFB2_Outer_Body.eyelashes01": "BLEND",
+      "MPFB2_Eyes_Brown": "BLEND",
+      "MPFB2_Outer_Body.rehmanpolanski_hair_bun_brown": "BLEND",
+      "MPFB2_Outer_Body.toigo_wool_pants": "OPAQUE",
+      "MPFB2_Outer_Body.shoes02": "OPAQUE",
+      "MPFB2_Outer_Body.toigo_basic_tucked_t-shirt": "OPAQUE"
+    },
+    "embedded_images": 8,
+    "image_formats": [
+      "image/png"
+    ],
+    "morph_targets_by_gltf_mesh": {
+      "base.006": 52,
+      "eyebrow001": 36,
+      "eyelashes01": 28,
+      "high-poly": 0,
+      "hair_bun_brown": 0,
+      "pants_wool": 0,
+      "shoes02": 0,
+      "t_shirt_basic_tucked": 0
+    },
+    "animations": [
+      {
+        "name": "Native_M5_Verify",
+        "duration_s": 4.3333,
+        "channels": 411,
+        "samplers": 411
+      }
+    ],
+    "used_nla_fallback": false
+  },
+  "round_trip_verification": {
+    "reimported_bone_count": 137,
+    "reimported_action": "Native_M5_Verify",
+    "reimported_wrist_R_positions": {
+      "F1": [
+        -0.2294,
+        -0.1121,
+        0.8413
+      ],
+      "F45": [
+        -0.2108,
+        -0.1913,
+        1.2658
+      ],
+      "F105": [
+        -0.1322,
+        -0.2251,
+        1.1888
+      ]
+    },
+    "reimported_morph_counts": {
+      "MPFB2_Outer_Body": 52,
+      "MPFB2_Outer_Eyebrows": 36,
+      "MPFB2_Outer_Eyelashes": 28
+    },
+    "reimported_expr_displacements_mm": {
+      "MPFB2_Outer_Body": {
+        "browInnerUp_mm": 5.2,
+        "eyeBlinkLeft_mm": 12.613
+      },
+      "MPFB2_Outer_Eyebrows": {
+        "browInnerUp_mm": 4.036,
+        "eyeBlinkLeft_mm": 5.025
+      },
+      "MPFB2_Outer_Eyelashes": {
+        "browInnerUp_mm": 0.29,
+        "eyeBlinkLeft_mm": 12.58
+      }
+    }
+  },
+  "warnings": [
+    "MPFB2_Outer_Pants has 5 zero-area degenerate triangles (no shape keys on Pants, so morph normals are unaffected).",
+    "Blender glTF exporter emitted benign warning 'More than one shader node tex image used for a texture' on eyes, eyebrow001, eyelashes01, and hair_bun_brown (shared Base Color + Alpha Image Texture).",
+    "First export attempt hit a Blender buffer bug where Image.save() without update() wrote black PNGs for T-shirt_basic_teal.png and eyebrow001_tinted.png, and disabling alpha on MPFB2_Outer_Eyes covered the iris with the opaque cornea. Fixed by writing tinted PNGs via lossless zlib/struct from read-only v2 textures, verifying pixel stats numerically, and keeping alpha=True on Eyes.",
+    ".gitignore does NOT currently ignore signbridge-avatar/exports/*.glb (not modified; flagged for review).",
+    "Blender 4.5 deprecated mat.blend_method in favor of surface_render_method, so eyes/hair/eyebrows/eyelashes exported with glTF alphaMode=BLEND."
+  ],
+  "roundtrip_sheet": "C:\\Users\\karth\\Projects\\signbridge-ai\\signbridge-avatar\\tests\\m5c_glb_roundtrip_sheet.png"
+}

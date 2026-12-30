@@ -16,3 +16,10 @@ signbridge.db
 Downloads/
 
 data/
+
+# Local anatomical avatar source archives and heavy Blender working files
+signbridge-avatar/assets/source/
+signbridge-avatar/blender/*.blend
+signbridge-avatar/blender/*.blend1
+
+signbridge-avatar/exports/*.glb
