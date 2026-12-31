@@ -1,4 +1,4 @@
-﻿venv/
+venv/
 __pycache__/
 *.pyc
 .env
@@ -23,3 +23,4 @@ signbridge-avatar/blender/*.blend
 signbridge-avatar/blender/*.blend1
 
 signbridge-avatar/exports/*.glb
+frontend/public/models/signbridge_presenter.glb

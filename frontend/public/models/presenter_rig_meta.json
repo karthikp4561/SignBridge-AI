@@ -1,0 +1,516 @@
+{
+  "schema_version": "1.0.0",
+  "milestone": "M5C",
+  "glb_file": "signbridge_presenter.glb",
+  "glb_size_mb": 17.313,
+  "armature_name": "Presenter_Armature",
+  "bone_count": 137,
+  "body_and_hand_bones_count": 78,
+  "body_and_hand_bones": [
+    "breast.L",
+    "breast.R",
+    "clavicle.L",
+    "clavicle.R",
+    "finger1-1.L",
+    "finger1-1.R",
+    "finger1-2.L",
+    "finger1-2.R",
+    "finger1-3.L",
+    "finger1-3.R",
+    "finger2-1.L",
+    "finger2-1.R",
+    "finger2-2.L",
+    "finger2-2.R",
+    "finger2-3.L",
+    "finger2-3.R",
+    "finger3-1.L",
+    "finger3-1.R",
+    "finger3-2.L",
+    "finger3-2.R",
+    "finger3-3.L",
+    "finger3-3.R",
+    "finger4-1.L",
+    "finger4-1.R",
+    "finger4-2.L",
+    "finger4-2.R",
+    "finger4-3.L",
+    "finger4-3.R",
+    "finger5-1.L",
+    "finger5-1.R",
+    "finger5-2.L",
+    "finger5-2.R",
+    "finger5-3.L",
+    "finger5-3.R",
+    "foot.L",
+    "foot.R",
+    "head",
+    "lowerarm01.L",
+    "lowerarm01.R",
+    "lowerarm02.L",
+    "lowerarm02.R",
+    "lowerleg01.L",
+    "lowerleg01.R",
+    "lowerleg02.L",
+    "lowerleg02.R",
+    "metacarpal1.L",
+    "metacarpal1.R",
+    "metacarpal2.L",
+    "metacarpal2.R",
+    "metacarpal3.L",
+    "metacarpal3.R",
+    "metacarpal4.L",
+    "metacarpal4.R",
+    "neck01",
+    "neck02",
+    "neck03",
+    "pelvis.L",
+    "pelvis.R",
+    "root",
+    "shoulder01.L",
+    "shoulder01.R",
+    "spine01",
+    "spine02",
+    "spine03",
+    "spine04",
+    "spine05",
+    "toe1-1.L",
+    "toe1-1.R",
+    "upperarm01.L",
+    "upperarm01.R",
+    "upperarm02.L",
+    "upperarm02.R",
+    "upperleg01.L",
+    "upperleg01.R",
+    "upperleg02.L",
+    "upperleg02.R",
+    "wrist.L",
+    "wrist.R"
+  ],
+  "facial_bones_count": 59,
+  "signing_bone_map": {
+    "root": "root",
+    "hips": "root",
+    "spine": [
+      "spine01",
+      "spine02",
+      "spine03",
+      "spine04",
+      "spine05"
+    ],
+    "chest": "spine04",
+    "neck": [
+      "neck01",
+      "neck02",
+      "neck03"
+    ],
+    "head": "head",
+    "L": {
+      "clavicle": "clavicle.L",
+      "shoulder": "shoulder01.L",
+      "upperarm": [
+        "upperarm01.L",
+        "upperarm02.L"
+      ],
+      "lowerarm": [
+        "lowerarm01.L",
+        "lowerarm02.L"
+      ],
+      "wrist": "wrist.L",
+      "metacarpals": [
+        "metacarpal1.L",
+        "metacarpal2.L",
+        "metacarpal3.L",
+        "metacarpal4.L"
+      ],
+      "thumb": [
+        "finger1-1.L",
+        "finger1-2.L",
+        "finger1-3.L"
+      ],
+      "index": [
+        "finger2-1.L",
+        "finger2-2.L",
+        "finger2-3.L"
+      ],
+      "middle": [
+        "finger3-1.L",
+        "finger3-2.L",
+        "finger3-3.L"
+      ],
+      "ring": [
+        "finger4-1.L",
+        "finger4-2.L",
+        "finger4-3.L"
+      ],
+      "little": [
+        "finger5-1.L",
+        "finger5-2.L",
+        "finger5-3.L"
+      ]
+    },
+    "R": {
+      "clavicle": "clavicle.R",
+      "shoulder": "shoulder01.R",
+      "upperarm": [
+        "upperarm01.R",
+        "upperarm02.R"
+      ],
+      "lowerarm": [
+        "lowerarm01.R",
+        "lowerarm02.R"
+      ],
+      "wrist": "wrist.R",
+      "metacarpals": [
+        "metacarpal1.R",
+        "metacarpal2.R",
+        "metacarpal3.R",
+        "metacarpal4.R"
+      ],
+      "thumb": [
+        "finger1-1.R",
+        "finger1-2.R",
+        "finger1-3.R"
+      ],
+      "index": [
+        "finger2-1.R",
+        "finger2-2.R",
+        "finger2-3.R"
+      ],
+      "middle": [
+        "finger3-1.R",
+        "finger3-2.R",
+        "finger3-3.R"
+      ],
+      "ring": [
+        "finger4-1.R",
+        "finger4-2.R",
+        "finger4-3.R"
+      ],
+      "little": [
+        "finger5-1.R",
+        "finger5-2.R",
+        "finger5-3.R"
+      ]
+    }
+  },
+  "bend_axes": {
+    "coordinate_note": "Blender rest-pose is Z-up, facing -Y; glTF export uses Y-up (facing +Z after +90 deg X conversion). Axes below are bone-LOCAL in the rig.",
+    "measured_plus20deg_tip_delta_mm": {
+      "lowerarm01.R_+X": [
+        13.34,
+        -23.38,
+        22.67
+      ],
+      "lowerarm01.R_+Z": [
+        31.09,
+        0.16,
+        -16.48
+      ],
+      "wrist.R_+X": [
+        5.03,
+        -4.69,
+        7.07
+      ],
+      "wrist.R_+Z": [
+        8.58,
+        1.66,
+        -4.58
+      ],
+      "finger2-2.R_+X": [
+        4.61,
+        4.77,
+        -2.55
+      ],
+      "finger2-2.R_+Z": [
+        -5.27,
+        4.17,
+        -2.33
+      ],
+      "finger2-2.L_+X": [
+        -4.61,
+        4.77,
+        -2.55
+      ],
+      "finger2-2.L_+Z": [
+        -5.21,
+        -2.5,
+        4.15
+      ]
+    },
+    "anatomical_bend_axes": {
+      "elbow_flexion": {
+        "L": {
+          "axis": "+X",
+          "note": "forearm forward/up toward shoulder"
+        },
+        "R": {
+          "axis": "+X",
+          "note": "forearm forward/up toward shoulder"
+        }
+      },
+      "forearm_twist": {
+        "L": {
+          "axis": "+Y",
+          "split": {
+            "lowerarm02": 0.55,
+            "wrist": 0.45
+          }
+        },
+        "R": {
+          "axis": "+Y",
+          "split": {
+            "lowerarm02": 0.55,
+            "wrist": 0.45
+          }
+        }
+      },
+      "wrist_flexion": {
+        "L": {
+          "axis": "+X",
+          "note": "palm toward inner forearm"
+        },
+        "R": {
+          "axis": "+X",
+          "note": "palm toward inner forearm"
+        }
+      },
+      "wrist_deviation": {
+        "L": {
+          "axis": "+Z",
+          "note": "radial/ulnar deviation"
+        },
+        "R": {
+          "axis": "+Z",
+          "note": "radial/ulnar deviation"
+        }
+      },
+      "finger_curl_rule": {
+        "method": "Compute knuckle_hinge = normalize((MCP_head - wrist_head) x palm_normal) once per ray; positive rotation curls MCP/PIP/DIP toward palm without gimbal flip.",
+        "palm_normal_sign": {
+          "L": -1.0,
+          "R": 1.0
+        },
+        "splay_sign_around_palm_normal": {
+          "L": 1.0,
+          "R": -1.0
+        },
+        "local_curl_primary_axis": "+X"
+      }
+    },
+    "rest_palm_frames": {
+      "L": {
+        "palm_normal_rest": [
+          -0.7526,
+          0.0448,
+          -0.6569
+        ],
+        "palm_up_rest": [
+          0.4284,
+          -0.7244,
+          -0.5401
+        ],
+        "radial_rest": [
+          -0.38,
+          -0.8443,
+          0.3778
+        ]
+      },
+      "R": {
+        "palm_normal_rest": [
+          0.7526,
+          0.0448,
+          -0.6569
+        ],
+        "palm_up_rest": [
+          -0.4284,
+          -0.7244,
+          -0.5401
+        ],
+        "radial_rest": [
+          0.38,
+          -0.8443,
+          0.3778
+        ]
+      }
+    }
+  },
+  "morph_target_prefix": "!ex-",
+  "morph_targets_per_mesh": {
+    "MPFB2_Outer_Body": [
+      "!ex-browDownLeft",
+      "!ex-browDownRight",
+      "!ex-browInnerUp",
+      "!ex-browOuterUpLeft",
+      "!ex-browOuterUpRight",
+      "!ex-cheekPuff",
+      "!ex-cheekSquintLeft",
+      "!ex-cheekSquintRight",
+      "!ex-eyeBlinkLeft",
+      "!ex-eyeBlinkRight",
+      "!ex-eyeLookDownLeft",
+      "!ex-eyeLookDownRight",
+      "!ex-eyeLookInLeft",
+      "!ex-eyeLookInRight",
+      "!ex-eyeLookOutLeft",
+      "!ex-eyeLookOutRight",
+      "!ex-eyeLookUpLeft",
+      "!ex-eyeLookUpRight",
+      "!ex-eyeSquintLeft",
+      "!ex-eyeSquintRight",
+      "!ex-eyeWideLeft",
+      "!ex-eyeWideRight",
+      "!ex-jawForward",
+      "!ex-jawLeft",
+      "!ex-jawOpen",
+      "!ex-jawRight",
+      "!ex-mouthClose",
+      "!ex-mouthDimpleLeft",
+      "!ex-mouthDimpleRight",
+      "!ex-mouthFrownLeft",
+      "!ex-mouthFrownRight",
+      "!ex-mouthFunnel",
+      "!ex-mouthLeft",
+      "!ex-mouthLowerDownLeft",
+      "!ex-mouthLowerDownRight",
+      "!ex-mouthPressLeft",
+      "!ex-mouthPressRight",
+      "!ex-mouthPucker",
+      "!ex-mouthRight",
+      "!ex-mouthRollLower",
+      "!ex-mouthRollUpper",
+      "!ex-mouthShrugLower",
+      "!ex-mouthShrugUpper",
+      "!ex-mouthSmileLeft",
+      "!ex-mouthSmileRight",
+      "!ex-mouthStretchLeft",
+      "!ex-mouthStretchRight",
+      "!ex-mouthUpperUpLeft",
+      "!ex-mouthUpperUpRight",
+      "!ex-noseSneerLeft",
+      "!ex-noseSneerRight",
+      "!ex-tongueOut"
+    ],
+    "MPFB2_Outer_Eyebrows": [
+      "!ex-browDownLeft",
+      "!ex-browDownRight",
+      "!ex-browInnerUp",
+      "!ex-browOuterUpLeft",
+      "!ex-browOuterUpRight",
+      "!ex-cheekPuff",
+      "!ex-cheekSquintLeft",
+      "!ex-cheekSquintRight",
+      "!ex-eyeBlinkLeft",
+      "!ex-eyeBlinkRight",
+      "!ex-eyeLookDownLeft",
+      "!ex-eyeLookDownRight",
+      "!ex-eyeLookInLeft",
+      "!ex-eyeLookInRight",
+      "!ex-eyeLookOutLeft",
+      "!ex-eyeLookOutRight",
+      "!ex-eyeLookUpLeft",
+      "!ex-eyeLookUpRight",
+      "!ex-eyeSquintLeft",
+      "!ex-eyeSquintRight",
+      "!ex-eyeWideLeft",
+      "!ex-eyeWideRight",
+      "!ex-jawForward",
+      "!ex-jawOpen",
+      "!ex-mouthClose",
+      "!ex-mouthFrownLeft",
+      "!ex-mouthFrownRight",
+      "!ex-mouthLeft",
+      "!ex-mouthPucker",
+      "!ex-mouthRight",
+      "!ex-mouthSmileLeft",
+      "!ex-mouthSmileRight",
+      "!ex-mouthStretchLeft",
+      "!ex-mouthStretchRight",
+      "!ex-noseSneerLeft",
+      "!ex-noseSneerRight"
+    ],
+    "MPFB2_Outer_Eyelashes": [
+      "!ex-browDownLeft",
+      "!ex-browDownRight",
+      "!ex-browInnerUp",
+      "!ex-browOuterUpLeft",
+      "!ex-browOuterUpRight",
+      "!ex-cheekPuff",
+      "!ex-cheekSquintLeft",
+      "!ex-cheekSquintRight",
+      "!ex-eyeBlinkLeft",
+      "!ex-eyeBlinkRight",
+      "!ex-eyeLookDownLeft",
+      "!ex-eyeLookDownRight",
+      "!ex-eyeLookInLeft",
+      "!ex-eyeLookInRight",
+      "!ex-eyeLookOutLeft",
+      "!ex-eyeLookOutRight",
+      "!ex-eyeLookUpLeft",
+      "!ex-eyeLookUpRight",
+      "!ex-eyeSquintLeft",
+      "!ex-eyeSquintRight",
+      "!ex-eyeWideLeft",
+      "!ex-eyeWideRight",
+      "!ex-mouthSmileLeft",
+      "!ex-mouthSmileRight",
+      "!ex-mouthStretchLeft",
+      "!ex-mouthStretchRight",
+      "!ex-noseSneerLeft",
+      "!ex-noseSneerRight"
+    ]
+  },
+  "morph_target_counts": {
+    "MPFB2_Outer_Body": 52,
+    "MPFB2_Outer_Eyebrows": 36,
+    "MPFB2_Outer_Eyelashes": 28
+  },
+  "meshes": [
+    "MPFB2_Outer_Body",
+    "MPFB2_Outer_Eyes",
+    "MPFB2_Outer_Eyebrows",
+    "MPFB2_Outer_Eyelashes",
+    "MPFB2_Outer_Hair",
+    "MPFB2_Outer_Top",
+    "MPFB2_Outer_Pants",
+    "MPFB2_Outer_Shoes"
+  ],
+  "bounding_box": {
+    "blender_z_up_m": {
+      "min": [
+        -0.2492,
+        -0.2192,
+        0.0
+      ],
+      "max": [
+        0.2492,
+        0.107,
+        1.5924
+      ],
+      "facing": "-Y"
+    },
+    "gltf_y_up_m": {
+      "min": [
+        -0.2492,
+        0.0,
+        -0.107
+      ],
+      "max": [
+        0.2492,
+        1.5924,
+        0.2192
+      ],
+      "facing": "+Z"
+    },
+    "height_m": 1.5924
+  },
+  "animation_clips": [
+    {
+      "name": "Native_M5_Verify",
+      "duration_s": 4.3333,
+      "channels": 411,
+      "samplers": 411
+    }
+  ],
+  "used_nla_fallback": false,
+  "fps": 24.0
+}
